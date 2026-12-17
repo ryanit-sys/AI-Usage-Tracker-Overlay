@@ -6,25 +6,23 @@ A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Tr
 
 ## Try the interactive Quota Glow preview
 
-[Open the website preview](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo) to animate the glow and switch between remaining and used values. It uses sample data.
+[![Click the HUD preview to open the interactive Quota Glow demo](docs/images/hud-v0.3.14.png)](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo)
 
-<img src="docs/images/hud-v0.3.14.png" width="622" alt="v0.3.14 HUD showing reset countdowns below each usage bar">
+This screenshot uses sample data. Open the [interactive website preview](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo) to start or pause the glow, select green, amber or red thresholds, and switch between remaining and used values. The README uses a static screenshot; no video or GIF is embedded.
+
+The HUD shows reset countdowns for both the five-hour and seven-day limits.
 
 **New in v0.3.14** — Faster Codex account refresh, a compiled Windows UI, smooth glow, reset countdowns and optional startup.
 
 **Settings → Start when an AI app opens** is off by default. When enabled, a per-user Startup shortcut launches a background watcher at Windows sign-in. It waits for a supported desktop app or CLI. Exit closes the HUD and leaves a watcher waiting for the next detected app opening. Disable this option before exiting to stop completely. To create a desktop shortcut or pin the HUD to your taskbar, use OverlayUI.exe.
 
-**Cài đặt → Tự chạy khi mở ứng dụng AI** bật chế độ chờ sau khi đăng nhập Windows. Tắt tùy chọn trước khi thoát để dừng hẳn. Chọn **Giao diện → Đặt lại trên HUD** để xem đếm ngược, giờ địa phương hoặc ẩn thời gian.
-
 **Appearance → Reset on HUD** lets you select countdown, local time or off.
 
 The animated border follows the lowest remaining quota on the HUD. It glows green above 40%, amber above 20% through 40%, and red at 20% or less. Open Appearance → Quota glow to turn it on or off. Preview glow cycles through all three colors in 20 seconds.
 
-Viền sáng chạy theo hạn mức còn lại thấp nhất trên HUD. Viền xanh ngọc khi còn trên 40%, vàng khi còn trên 20% đến 40% và đỏ khi còn 20% trở xuống. Chọn Giao diện → Viền sáng theo hạn mức để bật hoặc tắt. Chọn Xem thử viền sáng để xem cả ba màu trong 20 giây.
-
 Open apps only is enabled by default. The HUD checks for running apps every three seconds. Choose **AI visibility** to exclude individual providers. Turn off **Open apps only** to see available data even after closing an app.
 
-**Bật tiếng Việt** — Nhấn **Ctrl + Alt + U**, chọn **Settings → Language → Tiếng Việt**. Để đổi lại, chọn **Cài đặt → Ngôn ngữ → English**.
+The app also supports Vietnamese. Press **Ctrl+Alt+U**, then choose **Settings → Language → Tiếng Việt**.
 
 ## Getting started
 
@@ -44,7 +42,7 @@ Drag **Font size** to resize the card live. Reset restores size 11. Preferences 
 
 Press **Ctrl+Alt+U** to open this menu at the pointer. Open **Appearance** and drag the sliders to preview changes, or choose **Corners** to show the HUD in one or more locations.
 
-<img src="docs/images/settings.png" width="255" alt="Tray menu with backdrop blur, font size, corner and pointer controls"> <img src="docs/images/settings-vi.png" width="255" alt="Menu tùy chỉnh bằng tiếng Việt">
+<img src="docs/images/settings.png" width="255" alt="English tray menu with backdrop blur, font size, corner and pointer controls">
 
 ## Setup and privacy
 
