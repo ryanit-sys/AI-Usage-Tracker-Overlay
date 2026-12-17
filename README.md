@@ -47,3 +47,13 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 ## Windows executable SHA-256
 
 27E8A80FB9A4614F13523957CE975CB5CE0D5495FFF7D9FABF7A22461EEE0752
+
+## Community
+
+[Report a bug](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/issues/new?template=bug_report.md) · [Request a feature](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/issues/new?template=feature_request.md) · [Contribute a change](CONTRIBUTING.md)
+
+Please remove personal information from screenshots. Never post raw session logs or credentials.
+
+## License
+
+[MIT](LICENSE) © 2026 ryanit-sys
