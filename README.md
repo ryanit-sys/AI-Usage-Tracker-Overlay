@@ -4,13 +4,9 @@ A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Tr
 
 [Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.14 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.14/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
-## See v0.3.14 in action
+## Try the interactive Quota Glow preview
 
-![Animated quota glow and reset countdowns](docs/images/glow-v0.3.14.gif)
-
-[Watch the 12-second video](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo) · [Open MP4](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/images/glow-v0.3.14.mp4)
-
-*Rendered from the v0.3.14 HUD with sample data. The lowest remaining quota changes the border from green to amber to red.*
+[Open the website preview](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo) to animate the glow and switch between remaining and used values. It uses sample data.
 
 <img src="docs/images/hud-v0.3.14.png" width="622" alt="v0.3.14 HUD showing reset countdowns below each usage bar">
 
