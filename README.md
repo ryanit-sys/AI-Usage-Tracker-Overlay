@@ -2,9 +2,9 @@
 
 A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour and seven-day limits without switching windows.
 
-[Download v0.3.2 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.2/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Download v0.3.3 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.3/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
-**New in v0.3.2** — Segmented bars that drain as quota is consumed.
+**New in v0.3.3** — Continuous rounded bars with animated width and color.
 
 ## Getting started
 
@@ -42,4 +42,4 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 
 ## Windows executable SHA-256
 
-FC2B20D91CDCB94A02280752BEEB82050F7035453593A57D45EF8D231090226B
+5F56B9DC16BECA4334EC736086701DCB8AFC0E7BBE3853D4751284C04497A0A8

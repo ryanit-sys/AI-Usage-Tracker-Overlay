@@ -111,6 +111,8 @@ function render {
  })
  $state.hasData=$active.Count -gt 0
  foreach($v in $views.Values){
+  $nextBars=@{}
+  if(!$v.bars){$v.bars=@{}}
   $root=$v.root
   $root.Children.Clear()
   $w=$v.window
@@ -150,30 +152,40 @@ function render {
    $left=[math]::Round(100-[math]::Max(0,[math]::Min(100.0,$p)),1)
    $number=if($pref.mode -eq 'Remaining'){$left}else{$p}
    label $cell "$number%" 12 White 74
-   # Ten fixed slots. Each holds ten percentage points of remaining quota.
-   $track=New-Object Windows.Controls.StackPanel
-   $track.Orientation='Horizontal'
-   $track.Margin='0,2,0,0'
-   foreach($index in 0..9){
-    $slot=New-Object Windows.Controls.Border
-    $slot.Width=5.5
-    $slot.Height=7
-    $slot.Margin='0,0,1,0'
-    $slot.Background='#647186'
-    $slot.CornerRadius=1
-    $bar=New-Object Windows.Controls.Border
-    $bar.HorizontalAlignment='Left'
-    $bar.Background=$color
-    $bar.CornerRadius=1
-    $bar.Width=5.5*[math]::Min(1.0,[math]::Max(0.0,($left/10)-$index))
-    $slot.Child=$bar
-    $track.Children.Add($slot)|Out-Null
+   $track=New-Object Windows.Controls.Border
+   $track.Margin='0,3,10,0'
+   $track.Height=6
+   $track.CornerRadius=3
+   $track.Background='#48566C'
+   $bar=New-Object Windows.Controls.Border
+   $bar.HorizontalAlignment='Left'
+   $bar.CornerRadius=3
+   $bar.Width=64.0*$left/100
+   $brush=[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString($color))
+   $bar.Background=$brush
+   $id="$name-$n"
+   $old=$v.bars[$id]
+   if($old -and $w.IsVisible -and $old.Width -ne $bar.Width){
+    $duration=[Windows.Duration]::new([TimeSpan]::FromMilliseconds(420))
+    $ease=New-Object Windows.Media.Animation.CubicEase
+    $ease.EasingMode='EaseInOut'
+    $motion=[Windows.Media.Animation.DoubleAnimation]::new($old.Width,$bar.Width,$duration)
+    $motion.EasingFunction=$ease
+    $motion.FillBehavior='Stop'
+    $bar.BeginAnimation([Windows.FrameworkElement]::WidthProperty,$motion)
+    $fade=[Windows.Media.Animation.ColorAnimation]::new($old.Background.Color,$brush.Color,$duration)
+    $fade.EasingFunction=$ease
+    $fade.FillBehavior='Stop'
+    $brush.BeginAnimation([Windows.Media.SolidColorBrush]::ColorProperty,$fade)
    }
+   $nextBars[$id]=$bar
+   $track.Child=$bar
    $cell.Children.Add($track)|Out-Null
    if($r.resets_at){$details+="   "+($n/60)+"h   →   "+$reset.ToString('dd/MM HH:mm')}
   }
  }
 
+   $v.bars=$nextBars
  }
  $info.Text=if($details.Count){($details|Select-Object -Unique) -join [Environment]::NewLine}else{'No usage data'}
  foreach($i in $places.DropDownItems){$i.Checked=$i.Text -in $pref.positions}
@@ -243,6 +255,7 @@ $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
 
 
 
