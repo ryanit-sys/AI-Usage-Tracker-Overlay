@@ -138,7 +138,7 @@ class HUD {
  var watch=Stopwatch.StartNew();
  try{
  child.BeginErrorReadLine();
- child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.14""}}}");
+ child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.16""}}}");
  var parser=new JavaScriptSerializer();
  while(watch.ElapsedMilliseconds<10000){
  var line=child.StandardOutput.ReadLineAsync();
@@ -193,13 +193,30 @@ class HUD {
  if(stamp!=current){AccountChanged(current);return;}
  if(Accept(gen,result)&&result==null)nextLive=clock.ElapsedMilliseconds+15000;
  }
+ static T ReadJson<T>(string name) where T:class {
+  try{
+   string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),name);
+   return new JavaScriptSerializer().Deserialize<T>(File.ReadAllText(path));
+  }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
+  return null;
+ }
+ static Dictionary<string,Provider> LoadCaches(){
+  var result=new Dictionary<string,Provider>();
+  result["Claude"]=ReadJson<Provider>(".quotaview-claude.json");
+  var ag=ReadJson<Dictionary<string,Provider>>(".ai-overlay-antigravity.json");
+  for(int i=2;i<4;i++){
+   Provider value;
+   result[names[i]]=ag!=null&&ag.TryGetValue(names[i],out value)?value:null;
+  }
+  return result;
+ }
  static async void Refresh(bool sync){
  if(busy)return;
  busy=true;
  try{
- string s=await Task.Run(()=>{if(sync)Run("--sync-ag");return Run("--other");});
- var d=json.Deserialize<Dictionary<string,Provider>>(s);
- if(d!=null){foreach(var kv in d)if(kv.Key!="Codex")data[kv.Key]=kv.Value;Rebuild();}
+ var d=await Task.Run(()=>{if(sync)Run("--sync-ag");return LoadCaches();});
+ foreach(var kv in d)data[kv.Key]=kv.Value;
+ Rebuild();
  }catch{}finally{busy=false;}
  }
  static Row Get(int i,int col){
@@ -458,7 +475,7 @@ class HUD {
  if(!busy&&(t>=nextRead||sync)){nextRead=t+60000;if(sync)nextAg=t+300000;Refresh(sync);}
  if(tween)Rebuild(true);
  Paint(t);
- ((Timer)sender).Interval=lastMask>0&&(p.glow||preview>0||tween)?15:90;
+ ((Timer)sender).Interval=lastMask>0&&(p.glow||preview>0||tween)?30:90;
  }
  [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
  [STAThread]static void Main(string[] args){

@@ -2,11 +2,7 @@
 
 A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.14 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.14/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
-
-**Optional Windows test build** — [v0.3.15-test.1](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/tag/v0.3.15-test.1) fixes a blank HUD when the experimental build looks for Codex on .NET Framework. Extract both files to a separate permanent folder. Disable startup in the old copy, exit it, then launch the new OverlayUI.exe and re-enable startup if desired. Both builds share settings.
-
-The preview uses the experimental v0.3.14 binaries. Its original experimental source is unavailable here. [Fix-TestHud.ps1](tools/Fix-TestHud.ps1) reproduces the UI fix from the original test executable with Mono.Cecil 0.11.6. Building main produces the stable code line.
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.16 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.16/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 ## Try the interactive Quota Glow preview
 
@@ -16,7 +12,7 @@ This screenshot uses sample data. Open the [interactive website preview](https:/
 
 The HUD shows reset countdowns for both the five-hour and seven-day limits.
 
-**New in v0.3.14** — Faster Codex account refresh, a compiled Windows UI, smooth glow, reset countdowns and optional startup.
+**v0.3.16** fixes a blank HUD when the preview build tried to locate Codex on Windows. To upgrade, exit the overlay and replace both executables in your existing installation folder.
 
 **Settings → Start when an AI app opens** is off by default. When enabled, a per-user Startup shortcut launches a background watcher at Windows sign-in. It waits for a supported desktop app or CLI. Exit closes the HUD and leaves a watcher waiting for the next detected app opening. Disable this option before exiting to stop completely. To create a desktop shortcut or pin the HUD to your taskbar, use OverlayUI.exe.
 
@@ -80,11 +76,13 @@ The overlay checks local data every minute. Preferences live in %LOCALAPPDATA%/A
 Run **.\\build.ps1** from PowerShell with Rust and the .NET Framework 4.x compiler on Windows. Keep both executables in target/release together.
 
 
+The v0.3.16 download uses the verified binaries from the Windows preview. The original preview source was unavailable. The source here incorporates the compatibility fix and selected preview changes, so a local build can differ from the release. [Fix-TestHud.ps1](tools/Fix-TestHud.ps1) reproduces the UI repair from the original preview executable.
+
 ## Windows executable SHA-256
 
-AIUsageTrackerOverlay.exe — D1B376558020BF3FA0D629F6E18E73DF7B5300DA4DD8E4BE16EAAE57A8B4AE4E
+AIUsageTrackerOverlay.exe — 3C4790D4A4E0A8C6EE92DC09F0B18B4E09E05FF38D8227BE394546EC82047A69
 
-OverlayUI.exe — AC6CDFC3B1EE08C1C497D687B0AAC808E09AD64831E8732E373792F02F2DBAAC
+OverlayUI.exe — F890816BB4FA4F645C15D05E6B2718C5722133E297A2EA8C72A240D750C5DEBD
 
 ## Community
 
