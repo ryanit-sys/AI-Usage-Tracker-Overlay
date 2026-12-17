@@ -26,9 +26,32 @@ public class Overlay {
 $title='AI Usage Tracker Overlay'
 $file=Join-Path $env:LOCALAPPDATA 'AIUsageTrackerOverlay.json'
 $corners='Top left','Top right','Bottom left','Bottom right'
-$pref=@{mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
+$vi=@{
+ 'Remaining'='Còn lại'; 'Used'='Đã dùng'; '5 HOURS'='5 GIỜ'; '7 DAYS'='7 NGÀY'
+ 'Language'='Ngôn ngữ'; 'Numbers'='Hiển thị'; 'No usage data'='Chưa có dữ liệu'
+ 'Backdrop blur'='Độ mờ nền'; 'Font size'='Cỡ chữ'; 'Reset font size (11)'='Đặt lại cỡ chữ (11)'
+ 'Corners'='Vị trí'; 'Top left'='Trên bên trái'; 'Top right'='Trên bên phải'
+ 'Bottom left'='Dưới bên trái'; 'Bottom right'='Dưới bên phải'
+ 'All four corners'='Cả bốn góc'; 'Bottom right only'='Chỉ góc dưới bên phải'
+ 'Hide near pointer'='Ẩn khi con trỏ đến gần'; 'Refresh'='Làm mới'
+ 'Hide / Show'='Ẩn / Hiện'; 'Exit'='Thoát'
+}
+function trLabel($key){
+ if($pref.lang -eq 'vi' -and $vi.ContainsKey($key)){return $vi[$key]}
+ return $key
+}
+function translateMenu {
+ foreach($item in $localized){$item.Text=trLabel $item.Tag}
+ foreach($item in $language.DropDownItems){$item.Checked=$item.Tag -eq $pref.lang}
+ $slider.AccessibleName=trLabel 'Backdrop blur'
+ $fontSlider.AccessibleName=trLabel 'Font size'
+ $blur.Text="$(trLabel 'Backdrop blur')   $($pref.strength)%"
+ $fontTitle.Text="$(trLabel 'Font size')   $($pref.fontSize)"
+}
+$pref=@{lang='en';mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
 try{
  $saved=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
+ if($saved.lang -in 'vi','en'){$pref.lang=$saved.lang}
  if($saved.mode -in 'Used','Remaining'){$pref.mode=$saved.mode}
  if($null -ne $saved.fontSize){$pref.fontSize=[math]::Max(9,[math]::Min(18,[int]$saved.fontSize))}
  if($null -ne $saved.strength){$pref.strength=[math]::Max(0,[math]::Min(100,[int]$saved.strength))}elseif($saved.level -in 0,1,2,3){$pref.strength=@(0,50,70,95)[$saved.level]}
@@ -136,7 +159,7 @@ function render {
   applyBackdrop $v
  $root.Children.Clear()
  $s=line
- foreach($t in $pref.mode.ToUpperInvariant(),'5 HOURS','7 DAYS'){label $s $t 10 '#ADBED6' 74}
+ foreach($t in (trLabel $pref.mode).ToUpperInvariant(),(trLabel '5 HOURS'),(trLabel '7 DAYS')){label $s $t 10 '#ADBED6' 74}
 
  foreach($name in $active){
   $accent=if($name -eq 'Codex'){'#58E3C3'}else{'#FFAB82'}
@@ -194,12 +217,12 @@ function render {
 
    $v.bars=$nextBars
  }
- $info.Text=if($details.Count){($details|Select-Object -Unique) -join [Environment]::NewLine}else{'No usage data'}
- foreach($i in $places.DropDownItems){$i.Checked=$i.Text -in $pref.positions}
+ $info.Text=if($details.Count){($details|Select-Object -Unique) -join [Environment]::NewLine}else{trLabel 'No usage data'}
+ foreach($i in $places.DropDownItems){$i.Checked=$i.Tag -in $pref.positions}
 
- foreach($i in $mode.DropDownItems){$i.Checked=$i.Text -eq $pref.mode}
+ foreach($i in $mode.DropDownItems){$i.Checked=$i.Tag -eq $pref.mode}
  $dodge.Checked=$pref.dodge
- $mode.Text="Numbers • "+$pref.mode
+ $mode.Text="$(trLabel 'Numbers') • $(trLabel $pref.mode)"
  visibility
 }
 function refresh {
@@ -216,8 +239,14 @@ $tray.Add_DoubleClick({openSettings})
 $m=New-Object Windows.Forms.ContextMenuStrip
 $tray.ContextMenuStrip=$m
 $info=$m.Items.Add('Usage')
+$language=$m.Items.Add('Language')
+foreach($code in 'en','vi'){
+ $option=$language.DropDownItems.Add(@{en='English';vi='Tiếng Việt'}[$code])
+ $option.Tag=$code
+ $option.Add_Click({$pref.lang=$this.Tag;translateMenu;savePrefs;render})
+}
 $mode=$m.Items.Add('Display')
-foreach($t in 'Used','Remaining'){$mode.DropDownItems.Add($t).Add_Click({$pref.mode=$this.Text;savePrefs;render})}
+foreach($t in 'Used','Remaining'){$mode.DropDownItems.Add($t).Add_Click({$pref.mode=$this.Tag;savePrefs;render})}
 $blur=$m.Items.Add("Backdrop blur   $($pref.strength)%")
 $blur.Enabled=$false
 $slider=New-Object Windows.Forms.TrackBar
@@ -234,7 +263,7 @@ $sliderHost.Size=$slider.Size
 $m.Items.Add($sliderHost)|Out-Null
 $slider.Add_ValueChanged({
  $pref.strength=$slider.Value
- $blur.Text="Backdrop blur   $($pref.strength)%"
+ $blur.Text="$(trLabel 'Backdrop blur')   $($pref.strength)%"
  foreach($view in $views.Values){applyBackdrop $view}
 })
 $slider.Add_MouseUp({savePrefs})
@@ -257,7 +286,7 @@ $fontHost.Size=$fontSlider.Size
 $m.Items.Add($fontHost)|Out-Null
 $fontSlider.Add_ValueChanged({
  $pref.fontSize=$fontSlider.Value
- $fontTitle.Text="Font size   $($pref.fontSize)"
+ $fontTitle.Text="$(trLabel 'Font size')   $($pref.fontSize)"
  foreach($view in $views.Values){$view.bars=@{}}
  render
 })
@@ -267,7 +296,7 @@ $m.Items.Add('Reset font size (11)').Add_Click({$fontSlider.Value=11;savePrefs})
 $places=$m.Items.Add('Corners')
 foreach($c in $corners){
  $places.DropDownItems.Add($c).Add_Click({
-  $key=$this.Text
+  $key=$this.Tag
   if($key -in $pref.positions){
    if($pref.positions.Count -gt 1){$pref.positions=@($pref.positions|Where-Object {$_ -ne $key})}
   }else{$pref.positions+=@($key)}
@@ -281,6 +310,9 @@ $dodge.Add_Click({$pref.dodge=!$pref.dodge;savePrefs;render})
 $m.Items.Add('Refresh').Add_Click({refresh})
 $m.Items.Add('Hide / Show').Add_Click({$state.hidden=!$state.hidden;visibility})
 $m.Items.Add('Exit').Add_Click({[Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()})
+$localized=@($m.Items | Where-Object {$vi.ContainsKey($_.Text)})+@($places.DropDownItems)+@($mode.DropDownItems)
+foreach($item in $localized){$item.Tag=$item.Text}
+translateMenu
 refresh
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[TimeSpan]::FromMinutes(1)
@@ -302,6 +334,8 @@ $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
+
 
 
 

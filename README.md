@@ -2,7 +2,7 @@
 
 A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour and seven-day limits without switching windows.
 
-[Download v0.3.5 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.5/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Download v0.3.6 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.6/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 <p align="center">
   <img src="docs/images/remaining.png" width="48%" alt="Remaining quota for Codex and Claude across five hours and seven days">
@@ -11,7 +11,9 @@ A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour a
 
 *The same sample data in Remaining and Used modes. The colored bars always show how much quota is left.*
 
-**New in v0.3.5** — Adjustable font size from 9 to 18, automatic HUD resizing and a reset button.
+**New in v0.3.6** — Switch between English and Vietnamese from the Language menu. Your choice is saved automatically.
+
+**Bật tiếng Việt** — Nhấn **Ctrl + Alt + U**, chọn **Language → Tiếng Việt**. Để đổi lại, chọn **Ngôn ngữ → English**.
 
 ## Getting started
 
@@ -31,7 +33,7 @@ Drag **Font size** to resize the card live. Reset restores size 11. Preferences 
 
 Press **Ctrl+Alt+U** to open this menu at the pointer. Drag the sliders to preview changes, or choose **Corners** to show the HUD in one or more locations.
 
-<img src="docs/images/settings.png" width="255" alt="Tray menu with backdrop blur, font size, corner and pointer controls">
+<img src="docs/images/settings.png" width="255" alt="Tray menu with backdrop blur, font size, corner and pointer controls"> <img src="docs/images/settings-vi.png" width="255" alt="Menu tùy chỉnh bằng tiếng Việt">
 
 ## Setup and privacy
 
@@ -59,7 +61,7 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 
 ## Windows executable SHA-256
 
-27E8A80FB9A4614F13523957CE975CB5CE0D5495FFF7D9FABF7A22461EEE0752
+EA98BA86283631D46DE649D056FFC2025A244730085E8C1B3A69B1507FAB61C3
 
 ## Community
 
