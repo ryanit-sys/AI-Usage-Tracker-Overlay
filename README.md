@@ -14,13 +14,6 @@ A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Tr
 
 <img src="docs/images/hud-v0.3.14.png" width="622" alt="v0.3.14 HUD showing reset countdowns below each usage bar">
 
-<p align="center">
-  <img src="docs/images/remaining.png" width="48%" alt="Remaining quota for Codex and Claude across five hours and seven days">
-  <img src="docs/images/used.png" width="48%" alt="Used percentages with the same remaining quota bars">
-</p>
-
-*The same sample data in Remaining and Used modes. The colored bars always show how much quota is left.*
-
 **New in v0.3.14** — Faster Codex account refresh, a compiled Windows UI, smooth glow, reset countdowns and optional startup.
 
 **Settings → Start when an AI app opens** is off by default. When enabled, a per-user Startup shortcut launches a background watcher at Windows sign-in. It waits for a supported desktop app or CLI. Exit closes the HUD and leaves a watcher waiting for the next detected app opening. Disable this option before exiting to stop completely. To create a desktop shortcut or pin the HUD to your taskbar, use OverlayUI.exe.
