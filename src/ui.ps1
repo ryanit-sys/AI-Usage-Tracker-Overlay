@@ -147,19 +147,28 @@ function render {
    if($null -eq $r.used_percent -or ($r.resets_at -and $reset -le (Get-Date))){label $cell '—' 14 Gray 74;continue}
    $p=[math]::Round([double]$r.used_percent,1)
    $color=if($p -ge 80){'#FF7777'}elseif($p -ge 60){'#FFCA65'}else{'#48E3AD'}
-   if($pref.mode -eq "Remaining"){$p=[math]::Round(100-$p,1)}
-   label $cell "$p%" 12 White 74
-   $track=New-Object Windows.Controls.Border
-   $track.Margin='0,3,10,0'
-   $track.Height=5
-   $track.CornerRadius=2.5
-   $track.Background='#38465B'
-   $bar=New-Object Windows.Controls.Border
-   $bar.HorizontalAlignment='Left'
-   $bar.Background=$color
-   $bar.CornerRadius=2.5
-   $bar.Width=64*[math]::Min(1,[math]::Max(0,$p/100))
-   $track.Child=$bar
+   $left=[math]::Round(100-[math]::Max(0,[math]::Min(100.0,$p)),1)
+   $number=if($pref.mode -eq 'Remaining'){$left}else{$p}
+   label $cell "$number%" 12 White 74
+   # Ten fixed slots. Each holds ten percentage points of remaining quota.
+   $track=New-Object Windows.Controls.StackPanel
+   $track.Orientation='Horizontal'
+   $track.Margin='0,2,0,0'
+   foreach($index in 0..9){
+    $slot=New-Object Windows.Controls.Border
+    $slot.Width=5.5
+    $slot.Height=7
+    $slot.Margin='0,0,1,0'
+    $slot.Background='#647186'
+    $slot.CornerRadius=1
+    $bar=New-Object Windows.Controls.Border
+    $bar.HorizontalAlignment='Left'
+    $bar.Background=$color
+    $bar.CornerRadius=1
+    $bar.Width=5.5*[math]::Min(1.0,[math]::Max(0.0,($left/10)-$index))
+    $slot.Child=$bar
+    $track.Children.Add($slot)|Out-Null
+   }
    $cell.Children.Add($track)|Out-Null
    if($r.resets_at){$details+="   "+($n/60)+"h   →   "+$reset.ToString('dd/MM HH:mm')}
   }
@@ -171,7 +180,7 @@ function render {
  foreach($i in $blur.DropDownItems){$i.Checked=$i.Tag -eq $pref.level}
  foreach($i in $mode.DropDownItems){$i.Checked=$i.Text -eq $pref.mode}
  $dodge.Checked=$pref.dodge
- $mode.Text="Display • "+$pref.mode
+ $mode.Text="Numbers • "+$pref.mode
  visibility
 }
 function refresh {
@@ -234,6 +243,7 @@ $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
 
 
 
