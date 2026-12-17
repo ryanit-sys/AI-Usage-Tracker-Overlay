@@ -4,6 +4,13 @@ A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour a
 
 [Download v0.3.5 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.5/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
+<p align="center">
+  <img src="docs/images/remaining.png" width="48%" alt="Remaining quota for Codex and Claude across five hours and seven days">
+  <img src="docs/images/used.png" width="48%" alt="Used percentages with the same remaining quota bars">
+</p>
+
+*The same sample data in Remaining and Used modes. The colored bars always show how much quota is left.*
+
 **New in v0.3.5** — Adjustable font size from 9 to 18, automatic HUD resizing and a reset button.
 
 ## Getting started
@@ -19,6 +26,12 @@ Bars always show remaining quota. Green means more than 40% left, amber means ov
 The backdrop slider adjusts Windows blur, acrylic and tint. Zero disables native blur. The percentage is a visual strength setting.
 
 Drag **Font size** to resize the card live. Reset restores size 11. Preferences persist between sessions.
+
+## Customize the overlay
+
+Press **Ctrl+Alt+U** to open this menu at the pointer. Drag the sliders to preview changes, or choose **Corners** to show the HUD in one or more locations.
+
+<img src="docs/images/settings.png" width="255" alt="Tray menu with backdrop blur, font size, corner and pointer controls">
 
 ## Setup and privacy
 
