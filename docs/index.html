@@ -83,7 +83,7 @@ for(const id of ['en','vi'])el(id).onclick=()=>language(id);
 try{if(localStorage.getItem('hud-lang')==='vi')language('vi')}catch{}
 const colors=['#58efbc','#ffca65','#ff7777'],tones=['tone0','tone1','tone2'];
 let index=0,mode='remaining';
-const glowAnimations=[...el('rim').children].map((rect,i)=>{const offset=[0,-2.5,-5][i];const animation=rect.animate([{strokeDashoffset:offset},{strokeDashoffset:offset-100}],{duration:3600,iterations:Infinity,easing:'linear'});animation.pause();return animation});
+let glowAnimations=[];
 function preview(){
  const vals=[74,68,[52,32,15][index],62];
  el('units').textContent=mode.toUpperCase();
@@ -93,7 +93,7 @@ function preview(){
 }
 tones.forEach((id,i)=>el(id).onclick=()=>{index=i;preview()});
 for(const id of ['remaining','used'])el(id).onclick=()=>{mode=id;preview()};
-function pause(f){el('hud').classList.toggle('paused',f);glowAnimations.forEach(animation=>f?animation.pause():animation.play());el('pause').textContent=f?'▶':'Ⅱ';el('pause').setAttribute('aria-pressed',String(f));el('pause').setAttribute('aria-label',f?'Play / Phát':'Pause / Tạm dừng')}
+function pause(f){el('hud').classList.toggle('paused',f);if(f){glowAnimations.forEach(animation=>animation.pause())}else if(!glowAnimations.length){glowAnimations=[...el('rim').children].map((rect,i)=>{const offset=[0,-2.5,-5][i];return rect.animate([{strokeDashoffset:offset},{strokeDashoffset:offset-100}],{duration:3600,iterations:Infinity,easing:'linear'})})}else{glowAnimations.forEach(animation=>animation.play())}el('pause').textContent=f?'▶':'Ⅱ';el('pause').setAttribute('aria-pressed',String(f));el('pause').setAttribute('aria-label',f?'Play / Phát':'Pause / Tạm dừng')}
 pause(true);
 el('pause').onclick=()=>pause(!el('hud').classList.contains('paused'));
 el('copy').onclick=async()=>{const v=document.documentElement.lang==='vi';try{await navigator.clipboard.writeText(el('config').textContent);el('copy').textContent=v?'Đã sao chép':'Copied'}catch{const r=document.createRange();r.selectNodeContents(el('config'));getSelection().removeAllRanges();getSelection().addRange(r);el('copy').textContent='Ctrl + C'}setTimeout(()=>el('copy').textContent=document.documentElement.lang==='vi'?'Sao chép JSON':'Copy JSON',1800)};
