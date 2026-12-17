@@ -1,0 +1,41 @@
+name: Publish Windows releases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-windows.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish verified Windows builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          publish() {
+            tag=$1
+            revision=$2
+            file=$3
+            notes=$4
+            if gh release view "$tag" >/dev/null 2>&1; then return; fi
+            git show "$revision:bin/$file" > "$file"
+            git show "$revision:README.md" > release-readme.md
+            hash=$(sha256sum "$file" | cut -d' ' -f1)
+            grep -Fqi "$hash" release-readme.md
+            sha256sum "$file" > SHA256SUMS.txt
+            gh release create "$tag" "$file" SHA256SUMS.txt --target "$revision" --title "AI Usage Tracker Overlay $tag" --notes "$notes Windows x64. Exit the previous version, then run the unsigned executable."
+          }
+          publish v0.2.0 5b9f9b3635fcfb4090a5f75b9b1c13911bc08c3e QuotaView.exe 'Original QuotaView glass overlay with Used and Remaining modes.'
+          publish v0.3.0 5187d3ec19faeb4930caa235564048235f6160aa AIUsageTrackerOverlay.exe 'Compact text HUD, independent corners and pointer avoidance.'
+          publish v0.3.1 8159e09d07c7f71ceb44e14ba6d8555504c016be AIUsageTrackerOverlay.exe 'Classic glass card, automatic hiding of inactive providers and Ctrl+Alt+U settings.'
+          publish v0.3.2 d8de6520663c52d601ce092f01237c2758e6ac85 AIUsageTrackerOverlay.exe 'Segmented bars that drain as quota is consumed.'
+          publish v0.3.3 b52d65f77c5ab32ba6cdb662a02cee6fcac6f308 AIUsageTrackerOverlay.exe 'Continuous rounded bars with animated width and color.'
+          publish v0.3.4 8de925af6b27d0f9ae291a9afd4a828e41cdd451 AIUsageTrackerOverlay.exe 'Live backdrop slider and smaller percentage labels.'
+          publish v0.3.5 c055fd0a1b7c9913e21f6c725b96b731b6748ac5 AIUsageTrackerOverlay.exe 'Adjustable font size from 9 to 18, automatic HUD resizing and a reset button.'
