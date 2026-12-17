@@ -19,11 +19,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          tag=v0.3.14
+          tag=v0.3.18
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           for file in bin/AIUsageTrackerOverlay.exe bin/OverlayUI.exe; do
             grep -Fiq "$(sha256sum "$file" | cut -d' ' -f1)" README.md
           done
           zip -j AIUsageTrackerOverlay-Windows-x64.zip bin/AIUsageTrackerOverlay.exe bin/OverlayUI.exe LICENSE README.md
           sha256sum AIUsageTrackerOverlay-Windows-x64.zip > SHA256SUMS.txt
-          gh release create "$tag" AIUsageTrackerOverlay-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AI Usage Tracker Overlay $tag" --notes "Extract both executables together and launch OverlayUI.exe. This release adds Codex account refresh, HUD reset times, smoother Glow, and optional startup when supported AI apps open. Use Settings to enable startup. Windows x64, unsigned."
+          gh release create "$tag" AIUsageTrackerOverlay-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AI Usage Tracker Overlay $tag" --notes "Extract both executables together and launch OverlayUI.exe. The HUD exits 6–9 seconds after the last supported AI closes. Dismiss the settings menu first. Optional startup uses Windows Task Scheduler to check once per minute while signed in. When upgrading, disable startup before exiting the previous version and re-enable it after replacing both files. Windows x64, unsigned. Includes the unchanged Rust helper from v0.3.16."

@@ -200,7 +200,7 @@ class HUD {
  var watch=Stopwatch.StartNew();
  try{
  child.BeginErrorReadLine();
- child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.17""}}}");
+ child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.18""}}}");
  var parser=new JavaScriptSerializer();
  while(watch.ElapsedMilliseconds<10000){
  var line=child.StandardOutput.ReadLineAsync();

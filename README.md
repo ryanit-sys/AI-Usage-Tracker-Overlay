@@ -2,7 +2,7 @@
 
 A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.17 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.17/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.18 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.18/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 ## Try the interactive Quota Glow preview
 
@@ -12,11 +12,11 @@ This screenshot uses sample data. Open the [interactive website preview](https:/
 
 The HUD shows reset countdowns for both the five-hour and seven-day limits.
 
-**New in v0.3.17** — One HUD follows ChatGPT or Codex across displays. Pin it to a monitor and choose one corner. Rounded blur now follows the card outline. To upgrade, exit the overlay and replace both executables in the same folder.
+**New in v0.3.18** — Automatic exit and scheduled startup. To upgrade from an older release, disable startup, exit from the tray, replace both executables together and reopen OverlayUI.exe. Re-enable startup if desired.
 
-**Automatic exit (main branch)** — The HUD exits about 6–9 seconds after the last supported AI app closes. An open settings menu delays exit until you dismiss it. This applies even when **Open apps only** is off. The v0.3.17 ZIP still uses the earlier background watcher.
+**Automatic exit** — The HUD exits about 6–9 seconds after the last supported AI app closes. An open settings menu delays exit until you dismiss it. This applies even when **Open apps only** is off.
 
-**Settings → Start when an AI app opens** is off by default. On main, enabling it registers a per-user Windows scheduled task. While you are signed in, Windows checks once a minute and starts the HUD if a supported AI app is running. When idle, the check exits immediately. The old Startup shortcut migrates on launch from the same folder. Disable this option before moving or uninstalling the app.
+**Settings → Start when an AI app opens** is off by default. Enabling it registers a per-user Windows scheduled task. While you are signed in, Windows checks once a minute and starts the HUD if a supported AI app is running. When idle, the check exits immediately. The old Startup shortcut migrates on launch from the same folder. Disable this option before moving or uninstalling the app.
 
 **Exit** pauses automatic relaunch for currently detected providers until a check sees them close or a different provider opens. Run OverlayUI.exe to reopen immediately.
 
@@ -87,11 +87,11 @@ Run **.\\build.ps1** from PowerShell with Rust and the .NET Framework 4.x compil
 
 OverlayUI.exe is compiled from src/Overlay.cs. The release reuses the verified AIUsageTrackerOverlay.exe helper from v0.3.16. Its original preview source was unavailable, so rebuilding the Rust helper locally can produce a different binary.
 
-## Windows executable SHA-256 (main branch)
+## Windows executable SHA-256
 
 AIUsageTrackerOverlay.exe — 3C4790D4A4E0A8C6EE92DC09F0B18B4E09E05FF38D8227BE394546EC82047A69
 
-OverlayUI.exe — 643E98E98FBF1FB8372C3057F814F4CA99131AD2C57223D90CDC229938CC93D0
+OverlayUI.exe — 3D1E334189E5CADB08A37A7248921C03B69606B8167A617725CDEE801364A0CC
 
 ## Community
 
