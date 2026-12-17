@@ -39,3 +39,4 @@ jobs:
           publish v0.3.3 b52d65f77c5ab32ba6cdb662a02cee6fcac6f308 AIUsageTrackerOverlay.exe 'Continuous rounded bars with animated width and color.'
           publish v0.3.4 8de925af6b27d0f9ae291a9afd4a828e41cdd451 AIUsageTrackerOverlay.exe 'Live backdrop slider and smaller percentage labels.'
           publish v0.3.5 c055fd0a1b7c9913e21f6c725b96b731b6748ac5 AIUsageTrackerOverlay.exe 'Adjustable font size from 9 to 18, automatic HUD resizing and a reset button.'
+          publish v0.3.6 045a3df4387bf6060357582d62a9ed3913dbae4b AIUsageTrackerOverlay.exe 'Switch between English and Vietnamese. Press Ctrl+Alt+U and select Language → Tiếng Việt.'
