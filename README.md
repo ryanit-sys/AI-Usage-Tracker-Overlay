@@ -2,15 +2,17 @@
 
 A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour and seven-day limits without switching windows.
 
-[Download v0.3.0 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.0/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Download v0.3.1 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.1/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
-**New in v0.3.0** — Compact text HUD, independent corners and pointer avoidance.
+**New in v0.3.1** — Classic glass card, automatic hiding of inactive providers and Ctrl+Alt+U settings.
 
 ## Getting started
 
 1. Exit any older instance from its tray menu. Run the unsigned executable.
 2. Right-click the information icon in the Windows notification area. Check hidden icons if needed.
 3. Choose Used or Remaining, select one or more corners and enable Hide near pointer to clear the area under your mouse.
+
+Press **Ctrl+Alt+U** or run the executable again to open settings. The HUD hides providers without current limits. If no provider is active, the tray menu stays available.
 
 ## Setup and privacy
 
@@ -38,4 +40,4 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 
 ## Windows executable SHA-256
 
-C0915C9CBE584108A7FDB5740286CB4E1D9EE00302A5FB70F4D56EA6F2A900E7
+0856DF59165D18F4DAE510C6EBBC0D36718EB9BEA6C871DEFB093052972FCC83

@@ -1,9 +1,14 @@
 $ErrorActionPreference='Stop'
+$created=$false
+$signal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,'Local\AIUsageTrackerOverlay.OpenSettings',[ref]$created)
+if(!$created){$signal.Set()|Out-Null;$signal.Dispose();exit}
 Add-Type -AssemblyName PresentationFramework,System.Windows.Forms,System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing @"
 using System;
 using System.Runtime.InteropServices;
 public class Overlay {
+ [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
+ [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h,int id);
  [DllImport("user32.dll")] public static extern bool GetCursorPos(out System.Drawing.Point pt);
  [StructLayout(LayoutKind.Sequential)] struct Data { public int attr; public IntPtr ptr; public int size; }
  [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref Data d);
@@ -21,7 +26,7 @@ public class Overlay {
 $title='AI Usage Tracker Overlay'
 $file=Join-Path $env:LOCALAPPDATA 'AIUsageTrackerOverlay.json'
 $corners='Top left','Top right','Bottom left','Bottom right'
-$pref=@{mode='Remaining';level=0;positions=@('Bottom right');dodge=$true}
+$pref=@{mode='Remaining';level=1;positions=@('Bottom right');dodge=$true}
 try{
  $saved=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
  if($saved.mode -in 'Used','Remaining'){$pref.mode=$saved.mode}
@@ -43,11 +48,14 @@ foreach($corner in $corners){
  $w.ShowActivated=$false
  $w.ShowInTaskbar=$false
  $w.ResizeMode='NoResize'
- $w.Width=178
- $w.Height=26
- $b=New-Object Windows.Controls.Border
- $b.CornerRadius=7
- $b.Padding='5,2'
+$w.Width=246
+$w.Height=104
+$b=New-Object Windows.Controls.Border
+$b.Background='#E9101726'
+$b.BorderBrush='#505F7690'
+$b.BorderThickness=1
+$b.CornerRadius=14
+$b.Padding='12,8'
  $w.Content=$b
  $root=New-Object Windows.Controls.StackPanel
  $b.Child=$root
@@ -63,7 +71,7 @@ function visibility {
  foreach($corner in $corners){
   $v=$views[$corner]
   $w=$v.window
-  $show=!$state.hidden -and $corner -in $pref.positions
+  $show=$state.hasData -and !$state.hidden -and $corner -in $pref.positions
   if($show){
    $x=if($corner -like '*right'){$a.Right-$w.Width-8}else{$a.Left+8}
    $y=if($corner -like 'Top*'){$a.Top+8}else{$a.Bottom-$w.Height-8}
@@ -78,67 +86,85 @@ function visibility {
   if(!$show -and $w.IsVisible){$w.Hide()}
  }
 }
-function label($parent,$str,$color,$width){
+function label($parent,$str,$size,$color,$width){
  $l=New-Object Windows.Controls.TextBlock
  $l.Text=$str
- $l.FontSize=11
- $l.FontWeight='SemiBold'
+ $l.FontSize=$size
  $l.Foreground=$color
  $l.Width=$width
- $shadow=New-Object Windows.Media.Effects.DropShadowEffect
- $shadow.BlurRadius=3
- $shadow.ShadowDepth=1
- $l.Effect=$shadow
  $parent.Children.Add($l)|Out-Null
+}
+function line {
+ $s=New-Object Windows.Controls.StackPanel
+ $s.Orientation='Horizontal'
+ $root.Children.Add($s)|Out-Null
+ return $s
 }
 function render {
  $details=@()
+ $now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+ $active=@(foreach($provider in 'Codex','Claude'){
+  $valid=$state.data.$provider.rows|Where-Object {
+   $_.window_minutes -in 300,10080 -and $null -ne $_.used_percent -and (!$_.resets_at -or $_.resets_at -gt $now)
+  }
+  if($valid){$provider}
+ })
+ $state.hasData=$active.Count -gt 0
  foreach($v in $views.Values){
   $root=$v.root
   $root.Children.Clear()
   $w=$v.window
   $ok=$false
   try{$ok=[Overlay]::Blur($v.handle,$pref.level)}catch{}
-  $w.Content.Background=@('Transparent','#66101A29','#88101A29','#AF101A29')[$pref.level]
-  if(!$ok -and $pref.level){$w.Content.Background='#CC101A29'}
-  foreach($name in 'Codex','Claude'){
-   $d=$state.data.$name
-   if(!$d){continue}
-   $s=New-Object Windows.Controls.StackPanel
-   $s.Orientation='Horizontal'
-   $s.Height=22
-   $root.Children.Add($s)|Out-Null
-   $accent=if($name -eq 'Codex'){'#61F5D4'}else{'#FFBC92'}
-   label $s $name $accent 44
-   $dt=if($name -eq 'Claude'){[DateTimeOffset]::FromUnixTimeSeconds($d.time).LocalDateTime}else{([DateTimeOffset]$d.time).LocalDateTime}
-   $details+="$name  "+$dt.ToString('dd/MM HH:mm')
-   foreach($n in 300,10080){
-    $r=$d.rows|Where-Object {$_.window_minutes -eq $n}|Select-Object -First 1
-    $cell=New-Object Windows.Controls.StackPanel
-    $cell.Width=62
-    $s.Children.Add($cell)|Out-Null
-    $reset=[DateTimeOffset]::FromUnixTimeSeconds([long]$r.resets_at).LocalDateTime
-    $key=if($n -eq 300){'5h'}else{'7d'}
-    if($null -eq $r.used_percent -or ($r.resets_at -and $reset -le (Get-Date))){label $cell "$key  --" White 62;continue}
-    $p=[math]::Round([double]$r.used_percent,1)
-    $color=if($p -ge 80){'#FF7777'}elseif($p -ge 60){'#FFCA65'}else{'#48E3AD'}
-    if($pref.mode -eq 'Remaining'){$p=[math]::Round(100-$p,1)}
-    label $cell "$key  $p%" White 62
-    $track=New-Object Windows.Controls.Border
-    $track.Margin='0,1,7,0'
-    $track.Height=2
-    $track.Background='#80525C6F'
-    $bar=New-Object Windows.Controls.Border
-    $bar.HorizontalAlignment='Left'
-    $bar.Background=$color
-    $bar.Width=55*[math]::Min(1,[math]::Max(0,$p/100))
-    $track.Child=$bar
-    $cell.Children.Add($track)|Out-Null
-    if($r.resets_at){$details+="  $key reset "+$reset.ToString('dd/MM HH:mm')}
-   }
+  $w.Height=40+32*$active.Count
+  $b=$w.Content
+  $b.BorderBrush=[Windows.Media.LinearGradientBrush]::new([Windows.Media.Colors]::White,[Windows.Media.ColorConverter]::ConvertFromString('#408EB9D8'),55)
+  $b.Background='#FA131C2C'
+ if($ok -and $pref.level){
+  $b.Background=[Windows.Media.LinearGradientBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#BD354860'),[Windows.Media.ColorConverter]::ConvertFromString('#D00C1123'),65)
+    if($pref.level -eq 2){$b.Background='#96122238'}
+   if($pref.level -eq 3){$b.Background='#CB101A29'}
   }
-  if(!$root.Children.Count){label $root 'Waiting for usage data' White 166}
-  $w.Height=4+22*$root.Children.Count
+ $root.Children.Clear()
+ $s=line
+ foreach($t in $pref.mode.ToUpperInvariant(),'5 HOURS','7 DAYS'){label $s $t 10 '#ADBED6' 74}
+
+ foreach($name in $active){
+  $accent=if($name -eq 'Codex'){'#58E3C3'}else{'#FFAB82'}
+  $s=line
+  $s.Margin='0,6,0,0'
+  label $s $name 13 $accent 74
+  $d=$state.data.$name
+
+  $dt=if($name -eq 'Claude'){[DateTimeOffset]::FromUnixTimeSeconds($d.time).LocalDateTime}else{([DateTimeOffset]$d.time).LocalDateTime}
+  $details+="$name  •  "+$dt.ToString('dd/MM HH:mm')
+  foreach($n in 300,10080){
+   $r=$d.rows | Where-Object {$_.window_minutes -eq $n} | Select-Object -First 1
+   $cell=New-Object Windows.Controls.StackPanel
+   $cell.Width=74
+   $s.Children.Add($cell)|Out-Null
+   $reset=[DateTimeOffset]::FromUnixTimeSeconds([long]$r.resets_at).LocalDateTime
+   if($null -eq $r.used_percent -or ($r.resets_at -and $reset -le (Get-Date))){label $cell '—' 14 Gray 74;continue}
+   $p=[math]::Round([double]$r.used_percent,1)
+   $color=if($p -ge 80){'#FF7777'}elseif($p -ge 60){'#FFCA65'}else{'#48E3AD'}
+   if($pref.mode -eq "Remaining"){$p=[math]::Round(100-$p,1)}
+   label $cell "$p%" 12 White 74
+   $track=New-Object Windows.Controls.Border
+   $track.Margin='0,3,10,0'
+   $track.Height=5
+   $track.CornerRadius=2.5
+   $track.Background='#38465B'
+   $bar=New-Object Windows.Controls.Border
+   $bar.HorizontalAlignment='Left'
+   $bar.Background=$color
+   $bar.CornerRadius=2.5
+   $bar.Width=64*[math]::Min(1,[math]::Max(0,$p/100))
+   $track.Child=$bar
+   $cell.Children.Add($track)|Out-Null
+   if($r.resets_at){$details+="   "+($n/60)+"h   →   "+$reset.ToString('dd/MM HH:mm')}
+  }
+ }
+
  }
  $info.Text=if($details.Count){($details|Select-Object -Unique) -join [Environment]::NewLine}else{'No usage data'}
  foreach($i in $places.DropDownItems){$i.Checked=$i.Text -in $pref.positions}
@@ -155,13 +181,17 @@ function refresh {
 $tray=New-Object Windows.Forms.NotifyIcon
 $tray.Icon=[Drawing.SystemIcons]::Information
 $tray.Text=$title
+function openSettings {
+ $m.Show([Windows.Forms.Cursor]::Position)
+}
+$tray.Add_DoubleClick({openSettings})
 $m=New-Object Windows.Forms.ContextMenuStrip
 $tray.ContextMenuStrip=$m
 $info=$m.Items.Add('Usage')
 $mode=$m.Items.Add('Display')
 foreach($t in 'Used','Remaining'){$mode.DropDownItems.Add($t).Add_Click({$pref.mode=$this.Text;savePrefs;render})}
 $blur=$m.Items.Add('Backdrop blur')
-foreach($t in 'Off - text only','Light - blur','Medium - acrylic','Strong - dark acrylic'){
+foreach($t in 'Off - solid','Classic - blur','Medium - acrylic','Strong - dark acrylic'){
  $i=$blur.DropDownItems.Add($t)
  $i.Tag=$blur.DropDownItems.Count-1
  $i.Add_Click({$pref.level=$this.Tag;savePrefs;render})
@@ -190,7 +220,20 @@ $timer.Add_Tick({refresh})
 $timer.Start()
 $hover=New-Object Windows.Threading.DispatcherTimer
 $hover.Interval=[TimeSpan]::FromMilliseconds(90)
-$hover.Add_Tick({visibility})
+$hotWindow=$views['Bottom right'].handle
+$source=[Windows.Interop.HwndSource]::FromHwnd($hotWindow)
+$hook=[Windows.Interop.HwndSourceHook]{
+ param($hwnd,$msg,$wp,$lp,$handled)
+ if($msg -eq 786 -and $wp.ToInt32() -eq 51){$signal.Set()|Out-Null;$handled.Value=$true}
+ return [IntPtr]::Zero
+}
+$source.AddHook($hook)
+$registered=[Overlay]::RegisterHotKey($hotWindow,51,0x4003,0x55)
+if($registered){$tray.Text="$title - Ctrl+Alt+U"}
+$hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
-try{[Windows.Threading.Dispatcher]::Run()}finally{$tray.Dispose()}
+try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
+
+
