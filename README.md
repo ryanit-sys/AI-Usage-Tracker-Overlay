@@ -1,12 +1,16 @@
-# QuotaView
+# AI Usage Tracker Overlay
 
-A click-through Windows 11 overlay for Codex and Claude Code.
+A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour and seven-day limits without switching windows.
 
-[Download Windows x64 v0.2.0](https://github.com/ryanit-sys/QuotaView/raw/refs/heads/main/bin/QuotaView.exe)
+[Download v0.3.0 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.0/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
-Run the unsigned executable. Right-click the tray information icon to switch between **Remaining** (default) and **Used**, toggle **Glass blur**, select a corner, refresh, hide or exit. The menu shows local snapshot and reset times. Windows composition support determines blur availability.
+**New in v0.3.0** — Compact text HUD, independent corners and pointer avoidance.
 
-The five-hour and seven-day bars show the selected percentage. Colors always track consumption. Green means below 60%, amber starts at 60%, and red starts at 80%. A dash means expired or missing data.
+## Getting started
+
+1. Exit any older instance from its tray menu. Run the unsigned executable.
+2. Right-click the information icon in the Windows notification area. Check hidden icons if needed.
+3. Choose Used or Remaining, select one or more corners and enable Hide near pointer to clear the area under your mouse.
 
 ## Setup and privacy
 
@@ -18,18 +22,20 @@ For Claude Code, merge this example into ~/.claude/settings.json. Adjust the exe
 {
   "statusLine": {
     "type": "command",
-    "command": "\"C:/Apps/QuotaView.exe\" --claude"
+    "command": "\"C:/Apps/AIUsageTrackerOverlay.exe\" --claude"
   }
 }
 ~~~
 
 Restart Claude Code and use it until its [status line](https://code.claude.com/docs/en/statusline) receives rate_limits. Claude Desktop alone does not populate this widget.
 
-QuotaView checks local data every minute without network requests. Preferences live in %LOCALAPPDATA%/QuotaView.json and Claude percentages and timestamps in ~/.quotaview-claude.json. Remove the hook, exit and delete those files and the executable to uninstall.
+AIUsageTrackerOverlay checks local data every minute without network requests. Preferences live in %LOCALAPPDATA%/AIUsageTrackerOverlay.json and Claude percentages and timestamps in ~/.quotaview-claude.json. Remove the hook, exit and delete those files and the executable to uninstall.
 
 ## Build
 
-Run **cargo build --release --locked** with stable Rust on Windows. Launch target/release/QuotaView.exe. The executable embeds a WPF interface hosted by Windows PowerShell 5.1 with Add-Type.
+Run **cargo build --release --locked** with stable Rust on Windows. Launch target/release/AIUsageTrackerOverlay.exe. The executable embeds a WPF interface hosted by Windows PowerShell 5.1 with Add-Type.
+
 
 ## Windows executable SHA-256
-1ACFF58B6097F03D9CF1533371ACCD908C29FAE625F59401255991E2FB8694AA
+
+C0915C9CBE584108A7FDB5740286CB4E1D9EE00302A5FB70F4D56EA6F2A900E7
