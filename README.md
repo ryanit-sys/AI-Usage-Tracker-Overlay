@@ -2,9 +2,9 @@
 
 A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour and seven-day limits without switching windows.
 
-[Download v0.3.4 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.4/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Download v0.3.5 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.5/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
-**New in v0.3.4** — Live backdrop slider and smaller percentage labels.
+**New in v0.3.5** — Adjustable font size from 9 to 18, automatic HUD resizing and a reset button.
 
 ## Getting started
 
@@ -17,6 +17,8 @@ Press **Ctrl+Alt+U** or run the executable again to open settings. The HUD hides
 Bars always show remaining quota. Green means more than 40% left, amber means over 20% through 40%, and red means 20% or less.
 
 The backdrop slider adjusts Windows blur, acrylic and tint. Zero disables native blur. The percentage is a visual strength setting.
+
+Drag **Font size** to resize the card live. Reset restores size 11. Preferences persist between sessions.
 
 ## Setup and privacy
 
@@ -44,4 +46,4 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 
 ## Windows executable SHA-256
 
-6558B16FB12F046991A05FFA41AC7DDC919776CC1DE34E327F47285A81A77319
+27E8A80FB9A4614F13523957CE975CB5CE0D5495FFF7D9FABF7A22461EEE0752

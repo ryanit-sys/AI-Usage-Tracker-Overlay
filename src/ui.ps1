@@ -26,10 +26,11 @@ public class Overlay {
 $title='AI Usage Tracker Overlay'
 $file=Join-Path $env:LOCALAPPDATA 'AIUsageTrackerOverlay.json'
 $corners='Top left','Top right','Bottom left','Bottom right'
-$pref=@{mode='Remaining';strength=50;positions=@('Bottom right');dodge=$true}
+$pref=@{mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
 try{
  $saved=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
  if($saved.mode -in 'Used','Remaining'){$pref.mode=$saved.mode}
+ if($null -ne $saved.fontSize){$pref.fontSize=[math]::Max(9,[math]::Min(18,[int]$saved.fontSize))}
  if($null -ne $saved.strength){$pref.strength=[math]::Max(0,[math]::Min(100,[int]$saved.strength))}elseif($saved.level -in 0,1,2,3){$pref.strength=@(0,50,70,95)[$saved.level]}
  if($saved.dodge -is [bool]){$pref.dodge=$saved.dodge}
  $selected=@($corners|Where-Object {$_ -in $saved.positions})
@@ -89,9 +90,9 @@ function visibility {
 function label($parent,$str,$size,$color,$width){
  $l=New-Object Windows.Controls.TextBlock
  $l.Text=$str
- $l.FontSize=$size
+ $l.FontSize=$size+($pref.fontSize-11)
  $l.Foreground=$color
- $l.Width=$width
+ $l.Width=$width+$extra
  $parent.Children.Add($l)|Out-Null
 }
 function line {
@@ -112,6 +113,8 @@ function applyBackdrop($view){
  $panel.Background=[Windows.Media.LinearGradientBrush]::new($start,$end,65)
 }
 function render {
+ $delta=$pref.fontSize-11
+ $extra=7*$delta
  $details=@()
  $now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
  $active=@(foreach($provider in 'Codex','Claude'){
@@ -127,7 +130,8 @@ function render {
   $root=$v.root
   $root.Children.Clear()
   $w=$v.window
-  $w.Height=40+32*$active.Count
+  $w.Width=248+3*$extra
+  $w.Height=40+2*$delta+(32+2*$delta)*$active.Count
   $w.Content.BorderBrush=[Windows.Media.LinearGradientBrush]::new([Windows.Media.Colors]::White,[Windows.Media.ColorConverter]::ConvertFromString('#408EB9D8'),55)
   applyBackdrop $v
  $root.Children.Clear()
@@ -146,7 +150,7 @@ function render {
   foreach($n in 300,10080){
    $r=$d.rows | Where-Object {$_.window_minutes -eq $n} | Select-Object -First 1
    $cell=New-Object Windows.Controls.StackPanel
-   $cell.Width=74
+   $cell.Width=74+$extra
    $s.Children.Add($cell)|Out-Null
    $reset=[DateTimeOffset]::FromUnixTimeSeconds([long]$r.resets_at).LocalDateTime
    if($null -eq $r.used_percent -or ($r.resets_at -and $reset -le (Get-Date))){label $cell '—' 14 Gray 74;continue}
@@ -163,7 +167,7 @@ function render {
    $bar=New-Object Windows.Controls.Border
    $bar.HorizontalAlignment='Left'
    $bar.CornerRadius=3
-   $bar.Width=64.0*$left/100
+   $bar.Width=(64.0+$extra)*$left/100
    $brush=[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString($color))
    $bar.Background=$brush
    $id="$name-$n"
@@ -236,6 +240,30 @@ $slider.Add_ValueChanged({
 $slider.Add_MouseUp({savePrefs})
 $slider.Add_KeyUp({savePrefs})
 $m.Add_Closed({savePrefs})
+$fontTitle=$m.Items.Add("Font size   $($pref.fontSize)")
+$fontTitle.Enabled=$false
+$fontSlider=New-Object Windows.Forms.TrackBar
+$fontSlider.AutoSize=$false
+$fontSlider.Size=$slider.Size
+$fontSlider.Maximum=18
+$fontSlider.Minimum=9
+$fontSlider.TickStyle='None'
+$fontSlider.LargeChange=1
+$fontSlider.Value=$pref.fontSize
+$fontSlider.AccessibleName='HUD font size'
+$fontHost=[Windows.Forms.ToolStripControlHost]::new($fontSlider)
+$fontHost.AutoSize=$false
+$fontHost.Size=$fontSlider.Size
+$m.Items.Add($fontHost)|Out-Null
+$fontSlider.Add_ValueChanged({
+ $pref.fontSize=$fontSlider.Value
+ $fontTitle.Text="Font size   $($pref.fontSize)"
+ foreach($view in $views.Values){$view.bars=@{}}
+ render
+})
+$fontSlider.Add_MouseUp({savePrefs})
+$fontSlider.Add_KeyUp({savePrefs})
+$m.Items.Add('Reset font size (11)').Add_Click({$fontSlider.Value=11;savePrefs})
 $places=$m.Items.Add('Corners')
 foreach($c in $corners){
  $places.DropDownItems.Add($c).Add_Click({
@@ -274,6 +302,7 @@ $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
 
 
 
