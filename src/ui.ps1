@@ -15,7 +15,7 @@ public class Overlay {
  public static bool Blur(IntPtr h,int level){
   Data d=new Data{attr=19,size=16,ptr=Marshal.AllocHGlobal(16)};
   try{
-   Marshal.Copy(new int[]{level==0?0:(level==1?3:4),0,level==3?unchecked((int)0xAA20170F):0x4520170F,0},0,d.ptr,4);
+   Marshal.Copy(new int[]{level==0?0:(level<=50?3:4),0,((level*2)<<24)|0x20170F,0},0,d.ptr,4);
    return SetWindowCompositionAttribute(h,ref d)!=0;
   }finally{Marshal.FreeHGlobal(d.ptr);}
  }
@@ -26,11 +26,11 @@ public class Overlay {
 $title='AI Usage Tracker Overlay'
 $file=Join-Path $env:LOCALAPPDATA 'AIUsageTrackerOverlay.json'
 $corners='Top left','Top right','Bottom left','Bottom right'
-$pref=@{mode='Remaining';level=1;positions=@('Bottom right');dodge=$true}
+$pref=@{mode='Remaining';strength=50;positions=@('Bottom right');dodge=$true}
 try{
  $saved=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
  if($saved.mode -in 'Used','Remaining'){$pref.mode=$saved.mode}
- if($saved.level -in 0,1,2,3){$pref.level=[int]$saved.level}
+ if($null -ne $saved.strength){$pref.strength=[math]::Max(0,[math]::Min(100,[int]$saved.strength))}elseif($saved.level -in 0,1,2,3){$pref.strength=@(0,50,70,95)[$saved.level]}
  if($saved.dodge -is [bool]){$pref.dodge=$saved.dodge}
  $selected=@($corners|Where-Object {$_ -in $saved.positions})
  if($selected.Count){$pref.positions=$selected}
@@ -100,6 +100,17 @@ function line {
  $root.Children.Add($s)|Out-Null
  return $s
 }
+function applyBackdrop($view){
+ $amount=$pref.strength
+ $ok=$false
+ try{$ok=[Overlay]::Blur($view.handle,$amount)}catch{}
+ $panel=$view.window.Content
+ if(!$ok){$panel.Background='#EB131C2C';return}
+ $alpha=[byte](80+1.4*$amount)
+ $start=[Windows.Media.Color]::FromArgb($alpha,42,59,82)
+ $end=[Windows.Media.Color]::FromArgb([byte]($alpha+24),12,17,35)
+ $panel.Background=[Windows.Media.LinearGradientBrush]::new($start,$end,65)
+}
 function render {
  $details=@()
  $now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -116,17 +127,9 @@ function render {
   $root=$v.root
   $root.Children.Clear()
   $w=$v.window
-  $ok=$false
-  try{$ok=[Overlay]::Blur($v.handle,$pref.level)}catch{}
   $w.Height=40+32*$active.Count
-  $b=$w.Content
-  $b.BorderBrush=[Windows.Media.LinearGradientBrush]::new([Windows.Media.Colors]::White,[Windows.Media.ColorConverter]::ConvertFromString('#408EB9D8'),55)
-  $b.Background='#FA131C2C'
- if($ok -and $pref.level){
-  $b.Background=[Windows.Media.LinearGradientBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#BD354860'),[Windows.Media.ColorConverter]::ConvertFromString('#D00C1123'),65)
-    if($pref.level -eq 2){$b.Background='#96122238'}
-   if($pref.level -eq 3){$b.Background='#CB101A29'}
-  }
+  $w.Content.BorderBrush=[Windows.Media.LinearGradientBrush]::new([Windows.Media.Colors]::White,[Windows.Media.ColorConverter]::ConvertFromString('#408EB9D8'),55)
+  applyBackdrop $v
  $root.Children.Clear()
  $s=line
  foreach($t in $pref.mode.ToUpperInvariant(),'5 HOURS','7 DAYS'){label $s $t 10 '#ADBED6' 74}
@@ -151,7 +154,7 @@ function render {
    $color=if($p -ge 80){'#FF7777'}elseif($p -ge 60){'#FFCA65'}else{'#48E3AD'}
    $left=[math]::Round(100-[math]::Max(0,[math]::Min(100.0,$p)),1)
    $number=if($pref.mode -eq 'Remaining'){$left}else{$p}
-   label $cell "$number%" 12 White 74
+   label $cell "$number%" 11 White 74
    $track=New-Object Windows.Controls.Border
    $track.Margin='0,3,10,0'
    $track.Height=6
@@ -189,7 +192,7 @@ function render {
  }
  $info.Text=if($details.Count){($details|Select-Object -Unique) -join [Environment]::NewLine}else{'No usage data'}
  foreach($i in $places.DropDownItems){$i.Checked=$i.Text -in $pref.positions}
- foreach($i in $blur.DropDownItems){$i.Checked=$i.Tag -eq $pref.level}
+
  foreach($i in $mode.DropDownItems){$i.Checked=$i.Text -eq $pref.mode}
  $dodge.Checked=$pref.dodge
  $mode.Text="Numbers • "+$pref.mode
@@ -211,12 +214,28 @@ $tray.ContextMenuStrip=$m
 $info=$m.Items.Add('Usage')
 $mode=$m.Items.Add('Display')
 foreach($t in 'Used','Remaining'){$mode.DropDownItems.Add($t).Add_Click({$pref.mode=$this.Text;savePrefs;render})}
-$blur=$m.Items.Add('Backdrop blur')
-foreach($t in 'Off - solid','Classic - blur','Medium - acrylic','Strong - dark acrylic'){
- $i=$blur.DropDownItems.Add($t)
- $i.Tag=$blur.DropDownItems.Count-1
- $i.Add_Click({$pref.level=$this.Tag;savePrefs;render})
-}
+$blur=$m.Items.Add("Backdrop blur   $($pref.strength)%")
+$blur.Enabled=$false
+$slider=New-Object Windows.Forms.TrackBar
+$slider.AutoSize=$false
+$slider.Size=[Drawing.Size]::new(194,30)
+$slider.Maximum=100
+$slider.TickStyle='None'
+$slider.LargeChange=10
+$slider.Value=$pref.strength
+$slider.AccessibleName='Backdrop blur'
+$sliderHost=[Windows.Forms.ToolStripControlHost]::new($slider)
+$sliderHost.AutoSize=$false
+$sliderHost.Size=$slider.Size
+$m.Items.Add($sliderHost)|Out-Null
+$slider.Add_ValueChanged({
+ $pref.strength=$slider.Value
+ $blur.Text="Backdrop blur   $($pref.strength)%"
+ foreach($view in $views.Values){applyBackdrop $view}
+})
+$slider.Add_MouseUp({savePrefs})
+$slider.Add_KeyUp({savePrefs})
+$m.Add_Closed({savePrefs})
 $places=$m.Items.Add('Corners')
 foreach($c in $corners){
  $places.DropDownItems.Add($c).Add_Click({
@@ -255,6 +274,7 @@ $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
 
 
 
