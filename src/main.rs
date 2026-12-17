@@ -118,17 +118,15 @@ fn main(){
    println!("Claude | {}",labels.join(" | "));
   }else{println!("Claude | N/A")}
  }
- Some("--read")=>{
+ Some("--read") | Some("--other")=>{
   let c:Value=fs::read(cache).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or_default();
   let a:Value=fs::read(ag).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or_default();
-  println!("{}",json!({"Codex":codex(&home),"Claude":c,"AG Gemini":a["AG Gemini"],"AG C/GPT":a["AG C/GPT"]}));
+  println!("{}",json!({"Codex":if env::args().nth(1).as_deref()==Some("--read"){codex(&home)}else{Value::Null},"Claude":c,"AG Gemini":a["AG Gemini"],"AG C/GPT":a["AG C/GPT"]}));
  }
  _=>{
-  let _=Command::new("powershell.exe").creation_flags(0x08000000)
-   .env("QUOTA_EXE",env::current_exe().unwrap())
-   .args(["-NoProfile","-STA","-Command",include_str!("ui.ps1")]).status();
+  let exe=env::current_exe().unwrap();
+  let _=Command::new(exe.with_file_name("OverlayUI.exe")).creation_flags(0x08000000).spawn();
  }
  }
 }
-
 

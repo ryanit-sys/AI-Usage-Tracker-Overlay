@@ -19,17 +19,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          publish() {
-            tag=$1
-            revision=$2
-            file=$3
-            notes=$4
-            if gh release view "$tag" >/dev/null 2>&1; then return; fi
-            git show "$revision:bin/$file" > "$file"
-            git show "$revision:README.md" > release-readme.md
-            hash=$(sha256sum "$file" | cut -d' ' -f1)
-            grep -Fqi "$hash" release-readme.md
-            sha256sum "$file" > SHA256SUMS.txt
-            gh release create "$tag" "$file" SHA256SUMS.txt --target "$revision" --title "AI Usage Tracker Overlay $tag" --notes "$notes Windows x64. Exit the previous version, then run the unsigned executable."
-          }
-          publish v0.3.10 "$GITHUB_SHA" AIUsageTrackerOverlay.exe 'The animated border follows the lowest remaining quota on the HUD. It glows green above 40%, amber above 20% through 40%, and red at 20% or less. Open Appearance → Quota glow to turn it on or off. Preview glow cycles through all three colors in 20 seconds. Fixed threshold rounding at 20.1% and 40.1%. Optional Antigravity integration requires Google CLI. See the setup guide at https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/ before running.'
+          tag=v0.3.14
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          for file in bin/AIUsageTrackerOverlay.exe bin/OverlayUI.exe; do
+            grep -Fiq "$(sha256sum "$file" | cut -d' ' -f1)" README.md
+          done
+          zip -j AIUsageTrackerOverlay-Windows-x64.zip bin/AIUsageTrackerOverlay.exe bin/OverlayUI.exe LICENSE README.md
+          sha256sum AIUsageTrackerOverlay-Windows-x64.zip > SHA256SUMS.txt
+          gh release create "$tag" AIUsageTrackerOverlay-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "AI Usage Tracker Overlay $tag" --notes "Extract both executables together and launch OverlayUI.exe. This release adds Codex account refresh, HUD reset times, smoother Glow, and optional startup when supported AI apps open. Use Settings to enable startup. Windows x64, unsigned."

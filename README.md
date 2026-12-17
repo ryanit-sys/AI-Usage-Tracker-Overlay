@@ -2,7 +2,7 @@
 
 A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.10 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.10/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.14 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.14/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 <p align="center">
   <img src="docs/images/remaining.png" width="48%" alt="Remaining quota for Codex and Claude across five hours and seven days">
@@ -11,7 +11,15 @@ A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Tr
 
 *The same sample data in Remaining and Used modes. The colored bars always show how much quota is left.*
 
-**New in v0.3.10** — The animated border follows the lowest remaining quota on the HUD. It glows green above 40%, amber above 20% through 40%, and red at 20% or less. Open Appearance → Quota glow to turn it on or off. Preview glow cycles through all three colors in 20 seconds.
+**New in v0.3.14** — Faster Codex account refresh, a compiled Windows UI, smooth glow, reset countdowns and optional startup.
+
+**Settings → Start when an AI app opens** is off by default. When enabled, a per-user Startup shortcut launches a background watcher at Windows sign-in. It waits for a supported desktop app or CLI. Exit closes the HUD and leaves a watcher waiting for the next detected app opening. Disable this option before exiting to stop completely. To create a desktop shortcut or pin the HUD to your taskbar, use OverlayUI.exe.
+
+**Cài đặt → Tự chạy khi mở ứng dụng AI** bật chế độ chờ sau khi đăng nhập Windows. Tắt tùy chọn trước khi thoát để dừng hẳn. Chọn **Giao diện → Đặt lại trên HUD** để xem đếm ngược, giờ địa phương hoặc ẩn thời gian.
+
+**Appearance → Reset on HUD** lets you select countdown, local time or off.
+
+The animated border follows the lowest remaining quota on the HUD. It glows green above 40%, amber above 20% through 40%, and red at 20% or less. Open Appearance → Quota glow to turn it on or off. Preview glow cycles through all three colors in 20 seconds.
 
 Viền sáng chạy theo hạn mức còn lại thấp nhất trên HUD. Viền xanh ngọc khi còn trên 40%, vàng khi còn trên 20% đến 40% và đỏ khi còn 20% trở xuống. Chọn Giao diện → Viền sáng theo hạn mức để bật hoặc tắt. Chọn Xem thử viền sáng để xem cả ba màu trong 20 giây.
 
@@ -21,7 +29,7 @@ Open apps only is enabled by default. The HUD checks for running apps every thre
 
 ## Getting started
 
-1. Exit any older instance from its tray menu. Save the unsigned executable in a dedicated folder before running it. The overlay can launch a neighboring agy.exe automatically. Only place an authentic Google CLI there.
+1. Exit any older instance from its tray menu. Extract the unsigned ZIP into a dedicated folder. Keep both executables together and run **OverlayUI.exe**. The overlay can launch a neighboring agy.exe automatically. Only place an authentic Google CLI there.
 2. Right-click the information icon in the Windows notification area. Check hidden icons if needed.
 3. Under Appearance, choose Used or Remaining, select one or more corners and enable Hide near pointer to clear the area under your mouse.
 
@@ -41,7 +49,7 @@ Press **Ctrl+Alt+U** to open this menu at the pointer. Open **Appearance** and d
 
 ## Setup and privacy
 
-Codex reads the last 2 MiB of each of the 12 newest JSONL files in CODEX_HOME/sessions (default ~/.codex/sessions). Snapshots can lag behind account activity. Accounts sharing a folder are not separated.
+Codex uses the signed-in CLI through account/rateLimits/read every minute and on Refresh. The HUD checks the auth.json modification time once a second and discards pending results after changes. The CLI can contact OpenAI. Without the CLI, the HUD can use recent session logs newer than the sign-in file. Accounts sharing logs cannot always be distinguished.
 
 For Claude Code, merge this example into ~/.claude/settings.json. Adjust the executable path. Preserve other settings and integrate with any existing status line.
 
@@ -64,16 +72,18 @@ AG Gemini and AG C/GPT show separate Gemini and Claude/GPT model groups. Missing
 
 ### Local files
 
-The overlay checks local data every minute. Preferences live in %LOCALAPPDATA%/AIUsageTrackerOverlay.json. Claude and Antigravity quota caches are ~/.quotaview-claude.json and ~/.ai-overlay-antigravity.json. To uninstall, remove the Claude hook, exit and remove these files and the overlay executable.
+The overlay checks local data every minute. Preferences live in %LOCALAPPDATA%/AIUsageTrackerOverlay.json. Claude and Antigravity quota caches are ~/.quotaview-claude.json and ~/.ai-overlay-antigravity.json. To uninstall, disable automatic startup, remove the Claude hook, exit and remove the caches, shortcuts and both executables.
 
 ## Build
 
-Run **cargo build --release --locked** with stable Rust on Windows. Launch target/release/AIUsageTrackerOverlay.exe. The executable embeds a WPF interface hosted by Windows PowerShell 5.1 with Add-Type.
+Run **.\\build.ps1** from PowerShell with Rust and the .NET Framework 4.x compiler on Windows. Keep both executables in target/release together.
 
 
 ## Windows executable SHA-256
 
-8921C39028FA42FDBB1EC4181DE76073E5296CA21E5C6534943C4D5B064DCC0E
+AIUsageTrackerOverlay.exe — D1B376558020BF3FA0D629F6E18E73DF7B5300DA4DD8E4BE16EAAE57A8B4AE4E
+
+OverlayUI.exe — AC6CDFC3B1EE08C1C497D687B0AAC808E09AD64831E8732E373792F02F2DBAAC
 
 ## Community
 
