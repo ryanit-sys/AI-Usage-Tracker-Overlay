@@ -12,6 +12,7 @@ using System.Web.Script.Serialization;
 using System.Threading.Tasks;
 
 class Pref {
+ public string monitor="follow";
  public string reset="countdown";
  public bool glow=true,auto=true,dodge=true;
  public string lang="en",mode="Remaining";
@@ -38,13 +39,27 @@ class Pane:Form {
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x080800A0;return p;}}
  protected override void WndProc(ref Message m){if(m.Msg==786){HUD.Open();return;}base.WndProc(ref m);}
- public void PaintAt(Point pt,Size size,IntPtr dc){
+ [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int left,int top,int right,int bottom,int ellipseWidth,int ellipseHeight);
+ [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool redraw);
+ Size clippedSize;
+ protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);clippedSize=Size.Empty;}
+ public void PaintAt(Point pt,Size size,IntPtr dc,float scale){
  var zero=Point.Empty;uint blend=0x01FF0000;
  UpdateLayeredWindow(Handle,IntPtr.Zero,ref pt,ref size,dc,ref zero,0,ref blend,2);
+ if(clippedSize!=size){
+  // Clip the native blur and glow to the outer edge of the rounded card.
+  int diameter=(int)Math.Round((HUD.CornerRadius+1)*2*scale);
+  var region=CreateRoundRectRgn(0,0,size.Width+1,size.Height+1,diameter,diameter);
+  if(region!=IntPtr.Zero){
+   if(SetWindowRgn(Handle,region,true)!=0)clippedSize=size;
+   else DeleteObject(region);
+  }
+ }
  if(!Visible)Show();
  }
 }
 class HUD {
+ public const int CornerRadius=14;
  static readonly string[] names={"Codex","Claude","AG Gemini","AG C/GPT"},titles={"Codex","Claude Code","Antigravity · Gemini","Antigravity · Claude / GPT"},corners={"Top left","Top right","Bottom left","Bottom right"},vn={"Trên bên trái","Trên bên phải","Dưới bên trái","Dưới bên phải"};
  static readonly string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AIUsageTrackerOverlay.json"),exe=Path.Combine(Application.StartupPath,"AIUsageTrackerOverlay.exe");
  static JavaScriptSerializer json=new JavaScriptSerializer();
@@ -52,7 +67,13 @@ class HUD {
  static string T(string en,string vi){return p.lang=="vi"?vi:en;}
  static Dictionary<string,Provider> data=new Dictionary<string,Provider>();
  static List<int> active=new List<int>();
- static Pane[] panes=new Pane[4];
+ static Pane pane;
+ static int selectedCorner=3;
+ static void SelectCorner(int index){
+  selectedCorner=index<0?3:index;
+  p.positions=new List<string>{corners[selectedCorner]};
+  dirty=true;
+ }
  static NotifyIcon tray;
  static ContextMenuStrip menu;
  static bool hidden,busy;
@@ -138,7 +159,7 @@ class HUD {
  var watch=Stopwatch.StartNew();
  try{
  child.BeginErrorReadLine();
- child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.16""}}}");
+ child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.17""}}}");
  var parser=new JavaScriptSerializer();
  while(watch.ElapsedMilliseconds<10000){
  var line=child.StandardOutput.ReadLineAsync();
@@ -240,9 +261,62 @@ class HUD {
  items.Add(new ToolStripControlHost(t));
  }
  static void Toggle(List<string> l,string value){if(!l.Remove(value))l.Add(value);}
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ static IntPtr chatWindow;
+ static long nextMonitor;
+ static Rectangle area;
+ static Rectangle MonitorArea(long t){
+  if(t<nextMonitor&&!area.IsEmpty)return area;
+  nextMonitor=t+500;
+  Screen chosen=null;
+  if(p.monitor=="follow"){
+   var front=GetForegroundWindow();
+   if(chatWindow==IntPtr.Zero||!IsWindowVisible(chatWindow)||front!=lastFront){
+    lastFront=front;
+    IntPtr candidate=IntPtr.Zero;
+    foreach(var proc in Process.GetProcessesByName("ChatGPT"))using(proc){
+     try{
+      var h=proc.MainWindowHandle;
+      uint pid;GetWindowThreadProcessId(front,out pid);
+      if(front!=IntPtr.Zero&&pid==proc.Id&&IsWindowVisible(front)){candidate=front;break;}
+      if(h!=IntPtr.Zero&&(candidate==IntPtr.Zero||h==chatWindow||IsIconic(candidate)))candidate=h;
+     }catch(InvalidOperationException){}
+    }
+    chatWindow=candidate;
+   }
+   if(chatWindow!=IntPtr.Zero)chosen=Screen.FromHandle(chatWindow);
+  }else chosen=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==p.monitor);
+  area=(chosen??Screen.PrimaryScreen).WorkingArea;
+  return area;
+ }
+ static IntPtr lastFront;
+ static bool InsideMenu(ToolStripDropDown list,Point point){
+  if(!list.Visible)return false;
+  if(list.Bounds.Contains(point))return true;
+  foreach(ToolStripItem item in list.Items){
+   var child=item as ToolStripDropDownItem;
+   if(child!=null&&child.HasDropDownItems&&InsideMenu(child.DropDown,point))return true;
+  }
+  return false;
+ }
+ static long menuClosedAt=-1000;
+ static bool mouseDown;
+ static bool ButtonDown(){return GetAsyncKeyState(1)<0||GetAsyncKeyState(2)<0||GetAsyncKeyState(4)<0;}
+ static void CheckMenu(){
+  if(menu==null||!menu.Visible)return;
+  bool down=ButtonDown();
+  if(GetAsyncKeyState(27)<0||(down&&!mouseDown&&!InsideMenu(menu,Cursor.Position)))menu.Close();
+  mouseDown=down;
+ }
  public static void Open(){
- if(menu!=null){menu.Close();menu.Dispose();}
- menu=new ContextMenuStrip();
+ if(menu!=null&&menu.Visible){menu.Close();return;}
+ if(menu!=null)menu.Dispose();
+ menu=new ContextMenuStrip{AutoClose=true};
  var m=menu.Items;
  Add(m,T("Open apps only","Chỉ ứng dụng đang mở"),()=>{p.auto=!p.auto;nextAg=0;},p.auto);
  var ai=Add(m,T("AI visibility","Hiển thị AI")).DropDownItems;
@@ -265,10 +339,16 @@ class HUD {
  var lang=Add(setup,T("Language","Ngôn ngữ")).DropDownItems;
  Add(lang,"English",()=>p.lang="en",p.lang=="en");Add(lang,"Tiếng Việt",()=>p.lang="vi",p.lang=="vi");
  Add(setup,T("Hide near pointer","Ẩn khi con trỏ đến gần"),()=>p.dodge=!p.dodge,p.dodge);
- var pos=Add(m,T("Corners","Vị trí")).DropDownItems;
- foreach(int i in Enumerable.Range(0,4))Add(pos,T(corners[i],vn[i]),()=>{if(p.positions.Count>1||!p.positions.Contains(corners[i]))Toggle(p.positions,corners[i]);},p.positions.Contains(corners[i]));
- Add(pos,T("All four corners","Cả bốn góc"),()=>p.positions=corners.ToList());
- Add(pos,T("Bottom right only","Chỉ góc dưới bên phải"),()=>p.positions=new List<string>{corners[3]});
+ var monitors=Add(m,T("Monitor","Màn hình")).DropDownItems;
+ Add(monitors,T("Follow ChatGPT / Codex","Theo ChatGPT / Codex"),()=>{p.monitor="follow";nextMonitor=0;chatWindow=IntPtr.Zero;},p.monitor=="follow");
+ foreach(var screen in Screen.AllScreens.OrderBy(x=>x.DeviceName)){
+  string device=screen.DeviceName;
+  string label=T("Display ","Màn hình ")+device.Replace(@"\\.\DISPLAY","")
+   +" · "+screen.Bounds.Width+" × "+screen.Bounds.Height+(screen.Primary?T(" (primary)"," (chính)"):"");
+  Add(monitors,label,()=>{p.monitor=device;nextMonitor=0;},p.monitor==device);
+ }
+ var pos=Add(m,T("HUD position","Vị trí HUD")).DropDownItems;
+ foreach(int i in Enumerable.Range(0,4))Add(pos,T(corners[i],vn[i]),()=>SelectCorner(i),selectedCorner==i);
  Add(m,T("Refresh","Làm mới"),()=>nextLive=nextRead=nextAg=0);
  var times=Add(m,T("Reset times","Giờ đặt lại")).DropDownItems;
  foreach(int i in active){
@@ -281,8 +361,10 @@ class HUD {
  if(times.Count==0)Add(times,T("No usage data","Chưa có dữ liệu"));
  Add(m,hidden?T("Show HUD","Hiện HUD"):T("Hide HUD","Ẩn HUD"),()=>hidden=!hidden);
  Add(m,T("Exit","Thoát"),()=>{userExit=true;Application.ExitThread();});
- menu.Closed+=(s,e)=>Save();
+ menu.Closed+=(s,e)=>{menuClosedAt=clock.ElapsedMilliseconds;Save();};
+ mouseDown=ButtonDown();
  menu.Show(Cursor.Position);
+ SetForegroundWindow(menu.Handle);
  }
  static Color[] colors={Color.FromArgb(72,227,173),Color.FromArgb(255,202,101),Color.FromArgb(255,110,94)};
  static int Tier(double left){return left<=20?2:left<=40?1:0;}
@@ -385,7 +467,7 @@ class HUD {
  using(var g=Graphics.FromImage(card)){
  g.Clear(Color.Transparent);g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;
  g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
- using(var path=Round(1,1,width-2,height-2,14))
+ using(var path=Round(1,1,width-2,height-2,CornerRadius))
  using(var brush=new LinearGradientBrush(new Rectangle(0,0,width,height),Color.FromArgb(80+p.strength*14/10,42,59,82),Color.FromArgb(104+p.strength*14/10,12,17,35),65f))
  using(var outline=new Pen(Color.FromArgb(168,190,223,249),1)){
  g.FillPath(brush,path);g.DrawPath(outline,path);}
@@ -417,26 +499,24 @@ class HUD {
  y+=32+2*d+extra;
  }
  }
- if(!animating)foreach(var pane in panes)if(pane!=null)pane.Blur(p.strength);
+ if(!animating&&pane!=null)pane.Blur(p.strength);
  }
  static int lastMask=-1;
  static void Paint(long t){
- var a=Screen.PrimaryScreen.WorkingArea;int mask=0;
+ var a=MonitorArea(t);int mask=0;
  var mouse=Cursor.Position;
- for(int i=0;i<4;i++){
- bool show=!hidden&&active.Count>0&&p.positions.Contains(corners[i]);
- var pane=panes[i];
+ int corner=selectedCorner;
+ bool show=!hidden&&active.Count>0;
  if(show){
- var pos=new Point(i%2==0?a.Left+10:a.Right-card.Width-10,i<2?a.Top+10:a.Bottom-card.Height-10);
+ var pos=new Point(corner%2==0?a.Left+10:a.Right-card.Width-10,corner<2?a.Top+10:a.Bottom-card.Height-10);
  var rect=new Rectangle(pos,card.Size);rect.Inflate(9,9);
  show=!p.dodge||!rect.Contains(mouse);
  if(show){
- if(pane==null){panes[i]=pane=new Pane();pane.Blur(p.strength);}
+
  if(!pos.Equals(pane.Tag)){pane.Tag=pos;dirty=true;}
- mask|=1<<i;
+ mask=1<<corner;
  }}
- if(!show&&pane!=null&&pane.Visible)pane.Hide();
- }
+ if(!show&&pane.Visible)pane.Hide();
  if(mask!=lastMask){dirty=true;lastMask=mask;}
  if(mask==0)return;
  if(preview>0&&t>=preview){preview=0;dirty=true;}
@@ -457,11 +537,12 @@ class HUD {
  draw.DrawLines(pens[color,j],seg);
  }}
  draw.Flush();
- for(int i=0;i<4;i++)if((mask&(1<<i))!=0)panes[i].PaintAt((Point)panes[i].Tag,card.Size,dc);
+ pane.PaintAt((Point)pane.Tag,card.Size,dc,scale);
  dirty=false;
  }
  static void Tick(object sender,EventArgs e){
  long t=clock.ElapsedMilliseconds;
+ CheckMenu();
  if(signal.WaitOne(0))Open();
  if(t>=nextAuth){nextAuth=t+1000;long current=Stamp();if(current!=stamp)AccountChanged(current);}
  if(!reading&&t>=nextLive&&!p.excluded.Contains("Codex")&&(!p.auto||(running&1)!=0)){
@@ -475,7 +556,7 @@ class HUD {
  if(!busy&&(t>=nextRead||sync)){nextRead=t+60000;if(sync)nextAg=t+300000;Refresh(sync);}
  if(tween)Rebuild(true);
  Paint(t);
- ((Timer)sender).Interval=lastMask>0&&(p.glow||preview>0||tween)?30:90;
+ ((Timer)sender).Interval=menu!=null&&menu.Visible?15:lastMask>0&&(p.glow||preview>0||tween)?30:90;
  }
  [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
  [STAThread]static void Main(string[] args){
@@ -485,16 +566,18 @@ class HUD {
  if(args.Contains("--wait-for-ai")&&!WaitForAI(0))return;
  if(args.Contains("--wait-next")&&!WaitForAI(Scan()))return;
  try{p=json.Deserialize<Pref>(File.ReadAllText(file))??new Pref();}catch{}
+ var saved=p.positions;
+ SelectCorner(saved==null?-1:Array.IndexOf(corners,saved.LastOrDefault(x=>corners.Contains(x))));
+ if(saved==null||saved.Count!=1||saved[0]!=corners[selectedCorner])Save();
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
  for(int i=0;i<3;i++)for(int j=0;j<layers;j++){
  var pen=new Pen(Color.FromArgb(new[]{10,15,20,28,44,70,124,200,110,215}[j],j>=8?Color.White:colors[i]),new[]{14f,12f,10f,8f,6f,4.5f,3.3f,2.4f,1.8f,1.2f}[j]*scale);
  pen.StartCap=pen.EndCap=LineCap.Round;pens[i,j]=pen;
  }
- panes[3]=new Pane();
- Pane.RegisterHotKey(panes[3].Handle,51,0x4003,85);
+ pane=new Pane();
+ Pane.RegisterHotKey(pane.Handle,51,0x4003,85);
  tray=new NotifyIcon{Text="AI Usage Tracker Overlay · Ctrl+Alt+U",Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Visible=true};
- tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Right)Open();};
- tray.DoubleClick+=(s,e)=>Open();
+ tray.MouseClick+=(s,e)=>{if((e.Button==MouseButtons.Right||e.Button==MouseButtons.Left)&&clock.ElapsedMilliseconds-menuClosedAt>250)Open();};
  var timer=new Timer{Interval=40};timer.Tick+=Tick;timer.Start();
  try{Application.Run();}finally{tray.Dispose();Free();signal.Dispose();}
  if(userExit&&File.Exists(StartupLink()))Process.Start(Application.ExecutablePath,"--wait-next");

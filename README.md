@@ -2,7 +2,7 @@
 
 A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.16 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.16/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.17 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.17/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 ## Try the interactive Quota Glow preview
 
@@ -12,7 +12,7 @@ This screenshot uses sample data. Open the [interactive website preview](https:/
 
 The HUD shows reset countdowns for both the five-hour and seven-day limits.
 
-**v0.3.16** fixes a blank HUD when the preview build tried to locate Codex on Windows. To upgrade, exit the overlay and replace both executables in your existing installation folder.
+**New in v0.3.17** — One HUD follows ChatGPT or Codex across displays. Pin it to a monitor and choose one corner. Rounded blur now follows the card outline. To upgrade, exit the overlay and replace both executables in the same folder.
 
 **Settings → Start when an AI app opens** is off by default. When enabled, a per-user Startup shortcut launches a background watcher at Windows sign-in. It waits for a supported desktop app or CLI. Exit closes the HUD and leaves a watcher waiting for the next detected app opening. Disable this option before exiting to stop completely. To create a desktop shortcut or pin the HUD to your taskbar, use OverlayUI.exe.
 
@@ -27,8 +27,8 @@ The app also supports Vietnamese. Press **Ctrl+Alt+U**, then choose **Settings �
 ## Getting started
 
 1. Exit any older instance from its tray menu. Extract the unsigned ZIP into a dedicated folder. Keep both executables together and run **OverlayUI.exe**. The overlay can launch a neighboring agy.exe automatically. Only place an authentic Google CLI there.
-2. Right-click the information icon in the Windows notification area. Check hidden icons if needed.
-3. Under Appearance, choose Used or Remaining, select one or more corners and enable Hide near pointer to clear the area under your mouse.
+2. Click the overlay icon in the Windows notification area. Check hidden icons if needed.
+3. Choose **Monitor** and **HUD position**. Under **Appearance**, select Used or Remaining. Enable **Settings → Hide near pointer** to clear the area under your mouse.
 
 Press **Ctrl+Alt+U** or run the executable again to open settings. The HUD hides providers without current limits. If no provider is active, the tray menu stays available.
 
@@ -40,9 +40,14 @@ Drag **Font size** to resize the card live. Reset restores size 11. Preferences 
 
 ## Customize the overlay
 
-Press **Ctrl+Alt+U** to open this menu at the pointer. Open **Appearance** and drag the sliders to preview changes, or choose **Corners** to show the HUD in one or more locations.
+Click the tray icon or press **Ctrl+Alt+U**. Click outside the menu, press **Esc**, or click the icon again to close it without changing a setting.
 
-<img src="docs/images/settings.png" width="255" alt="English tray menu with backdrop blur, font size, corner and pointer controls">
+| Menu | What it does |
+| --- | --- |
+| Monitor → Follow ChatGPT / Codex | Follows the desktop window by default. |
+| Monitor → Display 1, Display 2, … | Pins the HUD to one display. If disconnected, the primary display takes over. |
+| HUD position | Moves the same HUD to the selected corner. Older settings with multiple corners keep the last valid entry. |
+| Appearance | Adjusts blur, font size, quota mode, glow and reset times. |
 
 ## Setup and privacy
 
@@ -76,13 +81,13 @@ The overlay checks local data every minute. Preferences live in %LOCALAPPDATA%/A
 Run **.\\build.ps1** from PowerShell with Rust and the .NET Framework 4.x compiler on Windows. Keep both executables in target/release together.
 
 
-The v0.3.16 download uses the verified binaries from the Windows preview. The original preview source was unavailable. The source here incorporates the compatibility fix and selected preview changes, so a local build can differ from the release. [Fix-TestHud.ps1](tools/Fix-TestHud.ps1) reproduces the UI repair from the original preview executable.
+OverlayUI.exe is compiled from src/Overlay.cs. The release reuses the verified AIUsageTrackerOverlay.exe helper from v0.3.16. Its original preview source was unavailable, so rebuilding the Rust helper locally can produce a different binary.
 
 ## Windows executable SHA-256
 
 AIUsageTrackerOverlay.exe — 3C4790D4A4E0A8C6EE92DC09F0B18B4E09E05FF38D8227BE394546EC82047A69
 
-OverlayUI.exe — F890816BB4FA4F645C15D05E6B2718C5722133E297A2EA8C72A240D750C5DEBD
+OverlayUI.exe — E6D541090639D9D10769E1979E3A75D3161857299125DFD33F5B4047E2DDD8DE
 
 ## Community
 
