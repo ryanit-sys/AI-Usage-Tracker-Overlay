@@ -1,8 +1,8 @@
 # AI Usage Tracker Overlay
 
-A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour and seven-day limits without switching windows.
+A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.6 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.6/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.8 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.8/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 <p align="center">
   <img src="docs/images/remaining.png" width="48%" alt="Remaining quota for Codex and Claude across five hours and seven days">
@@ -11,15 +11,15 @@ A click-through Windows 11 HUD for Codex and Claude Code. Track both five-hour a
 
 *The same sample data in Remaining and Used modes. The colored bars always show how much quota is left.*
 
-**New in v0.3.6** — Switch between English and Vietnamese from the Language menu. Your choice is saved automatically.
+**New in v0.3.8** — Open apps only is enabled by default. The HUD checks for running apps every three seconds. Choose **AI visibility** to exclude individual providers. Turn off **Open apps only** to see available data even after closing an app.
 
-**Bật tiếng Việt** — Nhấn **Ctrl + Alt + U**, chọn **Language → Tiếng Việt**. Để đổi lại, chọn **Ngôn ngữ → English**.
+**Bật tiếng Việt** — Nhấn **Ctrl + Alt + U**, chọn **Settings → Language → Tiếng Việt**. Để đổi lại, chọn **Cài đặt → Ngôn ngữ → English**.
 
 ## Getting started
 
-1. Exit any older instance from its tray menu. Run the unsigned executable.
+1. Exit any older instance from its tray menu. Save the unsigned executable in a dedicated folder before running it. The overlay can launch a neighboring agy.exe automatically. Only place an authentic Google CLI there.
 2. Right-click the information icon in the Windows notification area. Check hidden icons if needed.
-3. Choose Used or Remaining, select one or more corners and enable Hide near pointer to clear the area under your mouse.
+3. Under Appearance, choose Used or Remaining, select one or more corners and enable Hide near pointer to clear the area under your mouse.
 
 Press **Ctrl+Alt+U** or run the executable again to open settings. The HUD hides providers without current limits. If no provider is active, the tray menu stays available.
 
@@ -31,7 +31,7 @@ Drag **Font size** to resize the card live. Reset restores size 11. Preferences 
 
 ## Customize the overlay
 
-Press **Ctrl+Alt+U** to open this menu at the pointer. Drag the sliders to preview changes, or choose **Corners** to show the HUD in one or more locations.
+Press **Ctrl+Alt+U** to open this menu at the pointer. Open **Appearance** and drag the sliders to preview changes, or choose **Corners** to show the HUD in one or more locations.
 
 <img src="docs/images/settings.png" width="255" alt="Tray menu with backdrop blur, font size, corner and pointer controls"> <img src="docs/images/settings-vi.png" width="255" alt="Menu tùy chỉnh bằng tiếng Việt">
 
@@ -52,7 +52,15 @@ For Claude Code, merge this example into ~/.claude/settings.json. Adjust the exe
 
 Restart Claude Code and use it until its [status line](https://code.claude.com/docs/en/statusline) receives rate_limits. Claude Desktop alone does not populate this widget.
 
-AIUsageTrackerOverlay checks local data every minute without network requests. Preferences live in %LOCALAPPDATA%/AIUsageTrackerOverlay.json and Claude percentages and timestamps in ~/.quotaview-claude.json. Remove the hook, exit and delete those files and the executable to uninstall.
+### Google Antigravity
+
+Install and sign in to the [official Google CLI](https://antigravity.google/docs/getting-started/). Verify that `agy usage --json` returns quota information. Place a trusted copy of agy.exe beside the overlay in its dedicated folder. The Google executable is not distributed in this release. The overlay calls it every five minutes when enabled and Antigravity is open. The CLI can contact Google. Use Refresh for an immediate check.
+
+AG Gemini and AG C/GPT show separate Gemini and Claude/GPT model groups. Missing windows show a dash. A disabled or count-only bucket cannot supply a percentage. For CLI-only use, turn off Open apps only if your CLI is in the overlay folder.
+
+### Local files
+
+The overlay checks local data every minute. Preferences live in %LOCALAPPDATA%/AIUsageTrackerOverlay.json. Claude and Antigravity quota caches are ~/.quotaview-claude.json and ~/.ai-overlay-antigravity.json. To uninstall, remove the Claude hook, exit and remove these files and the overlay executable.
 
 ## Build
 
@@ -61,7 +69,7 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 
 ## Windows executable SHA-256
 
-EA98BA86283631D46DE649D056FFC2025A244730085E8C1B3A69B1507FAB61C3
+972CAECD730695113D26BB095FB0DD1DEE1D63A702B1325064DF86B0EC8D44BE
 
 ## Community
 

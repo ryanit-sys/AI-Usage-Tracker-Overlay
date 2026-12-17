@@ -32,4 +32,4 @@ jobs:
             sha256sum "$file" > SHA256SUMS.txt
             gh release create "$tag" "$file" SHA256SUMS.txt --target "$revision" --title "AI Usage Tracker Overlay $tag" --notes "$notes Windows x64. Exit the previous version, then run the unsigned executable."
           }
-          publish v0.3.6 "$GITHUB_SHA" AIUsageTrackerOverlay.exe 'Switch between English and Vietnamese. Press Ctrl+Alt+U and select Language → Tiếng Việt.'
+          publish v0.3.8 "$GITHUB_SHA" AIUsageTrackerOverlay.exe 'Open apps only is now the default. Choose providers from AI visibility and adjust the compact menu with Ctrl+Alt+U. Optional Antigravity integration requires Google CLI. See the setup guide at https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/ before running.'

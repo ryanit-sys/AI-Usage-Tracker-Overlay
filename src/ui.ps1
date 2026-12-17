@@ -27,8 +27,9 @@ $title='AI Usage Tracker Overlay'
 $file=Join-Path $env:LOCALAPPDATA 'AIUsageTrackerOverlay.json'
 $corners='Top left','Top right','Bottom left','Bottom right'
 $vi=@{
+ 'Open apps only'='Chỉ ứng dụng đang mở';'Appearance'='Giao diện';'Settings'='Cài đặt';'Reset times'='Giờ đặt lại';'Show HUD'='Hiện HUD';'Hide HUD'='Ẩn HUD'
  'Remaining'='Còn lại'; 'Used'='Đã dùng'; '5 HOURS'='5 GIỜ'; '7 DAYS'='7 NGÀY'
- 'Language'='Ngôn ngữ'; 'Numbers'='Hiển thị'; 'No usage data'='Chưa có dữ liệu'
+ 'AI visibility'='Hiển thị AI'; 'Language'='Ngôn ngữ'; 'Numbers'='Hiển thị'; 'No usage data'='Chưa có dữ liệu'
  'Backdrop blur'='Độ mờ nền'; 'Font size'='Cỡ chữ'; 'Reset font size (11)'='Đặt lại cỡ chữ (11)'
  'Corners'='Vị trí'; 'Top left'='Trên bên trái'; 'Top right'='Trên bên phải'
  'Bottom left'='Dưới bên trái'; 'Bottom right'='Dưới bên phải'
@@ -48,9 +49,13 @@ function translateMenu {
  $blur.Text="$(trLabel 'Backdrop blur')   $($pref.strength)%"
  $fontTitle.Text="$(trLabel 'Font size')   $($pref.fontSize)"
 }
-$pref=@{lang='en';mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
+$providers='Codex','Claude','AG Gemini','AG C/GPT'
+$providerNames=@{'Codex'='Codex';'Claude'='Claude Code';'AG Gemini'='Antigravity · Gemini';'AG C/GPT'='Antigravity · Claude / GPT'}
+$pref=@{auto=$true;excluded=@();lang='en';mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
 try{
  $saved=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
+ if($saved.auto -is [bool]){$pref.auto=$saved.auto}
+ $pref.excluded=@($providers|Where-Object {$_ -in $saved.excluded})
  if($saved.lang -in 'vi','en'){$pref.lang=$saved.lang}
  if($saved.mode -in 'Used','Remaining'){$pref.mode=$saved.mode}
  if($null -ne $saved.fontSize){$pref.fontSize=[math]::Max(9,[math]::Min(18,[int]$saved.fontSize))}
@@ -135,17 +140,43 @@ function applyBackdrop($view){
  $end=[Windows.Media.Color]::FromArgb([byte]($alpha+24),12,17,35)
  $panel.Background=[Windows.Media.LinearGradientBrush]::new($start,$end,65)
 }
+function runningApps {
+ $running=@()
+ foreach($proc in (Get-Process -Name ChatGPT,Codex,Claude,Antigravity,agy -ErrorAction SilentlyContinue)){
+  try{
+   $window=$proc.MainWindowHandle -ne [IntPtr]::Zero
+   $path=$proc.Path
+   switch($proc.ProcessName){
+    'ChatGPT' {if($window -and $path -like '*OpenAI.Codex*'){$running+='Codex'}}
+    'Codex' {if($window -or ($path -and $path -notlike '*\resources\codex.exe')){$running+='Codex'}}
+    'Claude' {if($window -or ($path -and $path -notlike '*\WindowsApps\*' -and $path -notlike '*\AppData\Local\AnthropicClaude\*' -and $path -notlike '*\Programs\Claude\*')){$running+='Claude'}}
+    'Antigravity' {if($window){$running+='AG Gemini','AG C/GPT'}}
+    'agy' {if($path -and $path -ne (Join-Path (Split-Path $env:QUOTA_EXE) 'agy.exe')){$running+='AG Gemini','AG C/GPT'}}
+   }
+  }catch{}
+ }
+ $running|Sort-Object -Unique
+}
+function updateApps {
+ $current=@(runningApps)
+ if(($current -join ',') -eq ($state.running -join ',')){return}
+ $opened='AG Gemini' -in $current -and 'AG Gemini' -notin $state.running
+ $state.running=$current
+ if($pref.auto){refresh;if($opened){syncAntigravity}}
+}
 function render {
  $delta=$pref.fontSize-11
  $extra=7*$delta
  $details=@()
  $now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
- $active=@(foreach($provider in 'Codex','Claude'){
+ $active=@(foreach($provider in $providers){
+  if(($pref.auto -and $provider -notin $state.running) -or $provider -in $pref.excluded){continue}
   $valid=$state.data.$provider.rows|Where-Object {
    $_.window_minutes -in 300,10080 -and $null -ne $_.used_percent -and (!$_.resets_at -or $_.resets_at -gt $now)
   }
   if($valid){$provider}
  })
+ foreach($option in $ai.DropDownItems){$option.Checked=$option.Tag -notin $pref.excluded}
  $state.hasData=$active.Count -gt 0
  foreach($v in $views.Values){
   $nextBars=@{}
@@ -153,23 +184,25 @@ function render {
   $root=$v.root
   $root.Children.Clear()
   $w=$v.window
-  $w.Width=248+3*$extra
+  $wide=if($active -like 'AG *'){26+$delta*2}else{0}
+  $w.Width=248+3*$extra+$wide
   $w.Height=40+2*$delta+(32+2*$delta)*$active.Count
   $w.Content.BorderBrush=[Windows.Media.LinearGradientBrush]::new([Windows.Media.Colors]::White,[Windows.Media.ColorConverter]::ConvertFromString('#408EB9D8'),55)
   applyBackdrop $v
  $root.Children.Clear()
  $s=line
- foreach($t in (trLabel $pref.mode).ToUpperInvariant(),(trLabel '5 HOURS'),(trLabel '7 DAYS')){label $s $t 10 '#ADBED6' 74}
+ label $s (trLabel $pref.mode).ToUpperInvariant() 10 '#ADBED6' (74+$wide)
+ foreach($t in (trLabel '5 HOURS'),(trLabel '7 DAYS')){label $s $t 10 '#ADBED6' 74}
 
  foreach($name in $active){
-  $accent=if($name -eq 'Codex'){'#58E3C3'}else{'#FFAB82'}
+  $accent=if($name -eq 'Codex'){'#58E3C3'}elseif($name -eq 'Claude'){'#FFAB82'}else{'#98BCFF'}
   $s=line
   $s.Margin='0,6,0,0'
-  label $s $name 13 $accent 74
+  label $s $name 13 $accent (74+$wide)
   $d=$state.data.$name
 
-  $dt=if($name -eq 'Claude'){[DateTimeOffset]::FromUnixTimeSeconds($d.time).LocalDateTime}else{([DateTimeOffset]$d.time).LocalDateTime}
-  $details+="$name  •  "+$dt.ToString('dd/MM HH:mm')
+  $dt=if($name -ne 'Codex'){[DateTimeOffset]::FromUnixTimeSeconds($d.time).LocalDateTime}else{([DateTimeOffset]$d.time).LocalDateTime}
+  $details+="$($providerNames[$name])  •  "+$dt.ToString('dd/MM HH:mm')
   foreach($n in 300,10080){
    $r=$d.rows | Where-Object {$_.window_minutes -eq $n} | Select-Object -First 1
    $cell=New-Object Windows.Controls.StackPanel
@@ -217,6 +250,8 @@ function render {
 
    $v.bars=$nextBars
  }
+ $autoItem.Checked=$pref.auto
+ $toggle.Text=if($state.hidden){trLabel 'Show HUD'}else{trLabel 'Hide HUD'}
  $info.Text=if($details.Count){($details|Select-Object -Unique) -join [Environment]::NewLine}else{trLabel 'No usage data'}
  foreach($i in $places.DropDownItems){$i.Checked=$i.Tag -in $pref.positions}
 
@@ -225,6 +260,27 @@ function render {
  $mode.Text="$(trLabel 'Numbers') • $(trLabel $pref.mode)"
  visibility
 }
+function syncAntigravity {
+ if($pref.auto -and 'AG Gemini' -notin $state.running){return}
+ if($state.job -or (('AG Gemini' -in $pref.excluded) -and ('AG C/GPT' -in $pref.excluded))){return}
+ if(!(Test-Path -LiteralPath (Join-Path (Split-Path $env:QUOTA_EXE) 'agy.exe'))){return}
+ $state.job=Start-Process -FilePath $env:QUOTA_EXE -ArgumentList '--sync-ag' -WindowStyle Hidden -PassThru
+ $poll.Start()
+}
+$poll=New-Object Windows.Threading.DispatcherTimer
+$poll.Interval=[TimeSpan]::FromSeconds(1)
+$poll.Add_Tick({
+ if($state.job.HasExited){
+  $poll.Stop()
+  $state.job.Dispose()
+  $state.job=$null
+  refresh
+ }
+})
+$agTimer=New-Object Windows.Threading.DispatcherTimer
+$agTimer.Interval=[TimeSpan]::FromMinutes(5)
+$agTimer.Add_Tick({syncAntigravity})
+$agTimer.Start()
 function refresh {
  $state.data=& $env:QUOTA_EXE --read | Out-String | ConvertFrom-Json
  render
@@ -238,16 +294,32 @@ function openSettings {
 $tray.Add_DoubleClick({openSettings})
 $m=New-Object Windows.Forms.ContextMenuStrip
 $tray.ContextMenuStrip=$m
-$info=$m.Items.Add('Usage')
-$language=$m.Items.Add('Language')
+$m.Font=[Drawing.Font]::new('Segoe UI',9)
+$autoItem=$m.Items.Add('Open apps only')
+$autoItem.Add_Click({$pref.auto=!$pref.auto;savePrefs;refresh;syncAntigravity})
+$ai=$m.Items.Add('AI visibility')
+foreach($provider in $providers){
+ $entry=$ai.DropDownItems.Add($providerNames[$provider])
+ $entry.Tag=$provider
+ $entry.Add_Click({
+  $key=$this.Tag
+  if($key -in $pref.excluded){$pref.excluded=@($pref.excluded|Where-Object {$_ -ne $key})}
+  else{$pref.excluded+=@($key)}
+  savePrefs
+  render
+ })
+}
+$look=$m.Items.Add('Appearance')
+$settings=$m.Items.Add('Settings')
+$language=$settings.DropDownItems.Add('Language')
 foreach($code in 'en','vi'){
  $option=$language.DropDownItems.Add(@{en='English';vi='Tiếng Việt'}[$code])
  $option.Tag=$code
  $option.Add_Click({$pref.lang=$this.Tag;translateMenu;savePrefs;render})
 }
-$mode=$m.Items.Add('Display')
+$mode=$look.DropDownItems.Add('Display')
 foreach($t in 'Used','Remaining'){$mode.DropDownItems.Add($t).Add_Click({$pref.mode=$this.Tag;savePrefs;render})}
-$blur=$m.Items.Add("Backdrop blur   $($pref.strength)%")
+$blur=$look.DropDownItems.Add("Backdrop blur   $($pref.strength)%")
 $blur.Enabled=$false
 $slider=New-Object Windows.Forms.TrackBar
 $slider.AutoSize=$false
@@ -260,7 +332,7 @@ $slider.AccessibleName='Backdrop blur'
 $sliderHost=[Windows.Forms.ToolStripControlHost]::new($slider)
 $sliderHost.AutoSize=$false
 $sliderHost.Size=$slider.Size
-$m.Items.Add($sliderHost)|Out-Null
+$look.DropDownItems.Add($sliderHost)|Out-Null
 $slider.Add_ValueChanged({
  $pref.strength=$slider.Value
  $blur.Text="$(trLabel 'Backdrop blur')   $($pref.strength)%"
@@ -269,7 +341,7 @@ $slider.Add_ValueChanged({
 $slider.Add_MouseUp({savePrefs})
 $slider.Add_KeyUp({savePrefs})
 $m.Add_Closed({savePrefs})
-$fontTitle=$m.Items.Add("Font size   $($pref.fontSize)")
+$fontTitle=$look.DropDownItems.Add("Font size   $($pref.fontSize)")
 $fontTitle.Enabled=$false
 $fontSlider=New-Object Windows.Forms.TrackBar
 $fontSlider.AutoSize=$false
@@ -283,7 +355,7 @@ $fontSlider.AccessibleName='HUD font size'
 $fontHost=[Windows.Forms.ToolStripControlHost]::new($fontSlider)
 $fontHost.AutoSize=$false
 $fontHost.Size=$fontSlider.Size
-$m.Items.Add($fontHost)|Out-Null
+$look.DropDownItems.Add($fontHost)|Out-Null
 $fontSlider.Add_ValueChanged({
  $pref.fontSize=$fontSlider.Value
  $fontTitle.Text="$(trLabel 'Font size')   $($pref.fontSize)"
@@ -292,7 +364,7 @@ $fontSlider.Add_ValueChanged({
 })
 $fontSlider.Add_MouseUp({savePrefs})
 $fontSlider.Add_KeyUp({savePrefs})
-$m.Items.Add('Reset font size (11)').Add_Click({$fontSlider.Value=11;savePrefs})
+$look.DropDownItems.Add('Reset font size (11)').Add_Click({$fontSlider.Value=11;savePrefs})
 $places=$m.Items.Add('Corners')
 foreach($c in $corners){
  $places.DropDownItems.Add($c).Add_Click({
@@ -303,17 +375,26 @@ foreach($c in $corners){
   savePrefs;render
  })
 }
-$m.Items.Add('All four corners').Add_Click({$pref.positions=@($corners);savePrefs;render})
-$m.Items.Add('Bottom right only').Add_Click({$pref.positions=@('Bottom right');savePrefs;render})
-$dodge=$m.Items.Add('Hide near pointer')
+$places.DropDownItems.Add('All four corners').Add_Click({$pref.positions=@($corners);savePrefs;render})
+$places.DropDownItems.Add('Bottom right only').Add_Click({$pref.positions=@('Bottom right');savePrefs;render})
+$dodge=$settings.DropDownItems.Add('Hide near pointer')
 $dodge.Add_Click({$pref.dodge=!$pref.dodge;savePrefs;render})
-$m.Items.Add('Refresh').Add_Click({refresh})
-$m.Items.Add('Hide / Show').Add_Click({$state.hidden=!$state.hidden;visibility})
+$m.Items.Add('Refresh').Add_Click({refresh;syncAntigravity})
+$times=$m.Items.Add('Reset times')
+$info=$times.DropDownItems.Add('Usage')
+$toggle=$m.Items.Add('Hide HUD')
+$toggle.Add_Click({$state.hidden=!$state.hidden;render})
 $m.Items.Add('Exit').Add_Click({[Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()})
-$localized=@($m.Items | Where-Object {$vi.ContainsKey($_.Text)})+@($places.DropDownItems)+@($mode.DropDownItems)
+$localized=@((@($m.Items)+@($settings.DropDownItems)+@($look.DropDownItems)) | Where-Object {$vi.ContainsKey($_.Text)})+@($places.DropDownItems)+@($mode.DropDownItems)
 foreach($item in $localized){$item.Tag=$item.Text}
 translateMenu
+$state.running=@(runningApps)
 refresh
+syncAntigravity
+$watch=New-Object Windows.Threading.DispatcherTimer
+$watch.Interval=[TimeSpan]::FromSeconds(3)
+$watch.Add_Tick({updateApps})
+$watch.Start()
 $timer=New-Object Windows.Threading.DispatcherTimer
 $timer.Interval=[TimeSpan]::FromMinutes(1)
 $timer.Add_Tick({refresh})
@@ -334,6 +415,11 @@ $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
+
+
+
+
 
 
 

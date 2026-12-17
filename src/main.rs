@@ -34,10 +34,73 @@ fn codex(home:&Path)->Value{
  }
  best
 }
+fn antigravity(v:&Value,now:u64)->Value{
+ let mut result=json!({});
+ for (id,name) in [("gemini","AG Gemini"),("3p","AG C/GPT")]{
+  let mut rows=vec![];
+  for (suffix,minutes) in [("5h",300),("weekly",10080)]{
+   let q=&v["quota"][format!("{id}-{suffix}")];
+   if q["disabled"]==true {continue}
+   let Some(left)=q["remaining_fraction"].as_f64().filter(|p|(0.0..=1.0).contains(p)) else{continue};
+   let reset=q["reset_in_seconds"].as_f64().filter(|s|*s>0.0 && *s<31536000.0).map(|s|now+s.ceil() as u64)
+     .or_else(||q["reset_time"].as_str().and_then(utc_seconds));
+   let Some(end)=reset.filter(|t|*t>now) else{continue};
+   rows.push(json!({"window_minutes":minutes,"used_percent":((1.0-left)*1000.0).round()/10.0,"resets_at":end}));
+  }
+  if !rows.is_empty(){result[name]=json!({"time":now,"rows":rows});}
+ }
+ result
+}
+fn utc_seconds(s:&str)->Option<u64>{
+ let s=s.strip_suffix('Z')?.split('.').next()?;
+ let parts:Vec<u64>=s.split(['-','T',':']).map(str::parse).collect::<Result<_,_>>().ok()?;
+ let [y,m,d,h,min,sec]=parts[..] else{return None};
+ if !(1970..=2200).contains(&y)||!(1..=12).contains(&m)||h>23||min>59||sec>59{return None}
+ let leap=|n:u64|u64::from(n%4==0 && (n%100!=0||n%400==0));
+ let months=[31,28+leap(y),31,30,31,30,31,31,30,31,30,31];
+ let i=m as usize-1;
+ if d==0||d>months[i]{return None}
+ let days=(1970..y).map(|n|365+leap(n)).sum::<u64>()+months[..i].iter().sum::<u64>()+d-1;
+ Some(days*86400+h*3600+min*60+sec)
+}
+#[test]
+fn quota_groups(){
+ assert_eq!(utc_seconds("2024-02-29T00:00:00Z"),Some(1709164800));
+ let v=json!({"quota":{"gemini-weekly":{"remaining_fraction":0.9378,"reset_in_seconds":70},"3p-5h":{"remaining_fraction":0,"reset_in_seconds":10},"gemini-5h":{"disabled":true,"remaining_fraction":0.5,"reset_in_seconds":8}}});
+ let a=antigravity(&v,10);
+ assert_eq!(a["AG Gemini"]["rows"][0]["used_percent"],6.2);
+ assert_eq!(a["AG C/GPT"]["rows"][0]["used_percent"],100.0);
+ assert_eq!(antigravity(&json!({}),10),json!({}));
+}
 fn main(){
  let home=PathBuf::from(env::var_os("USERPROFILE").unwrap());
  let cache=home.join(".quotaview-claude.json");
+ let ag=home.join(".ai-overlay-antigravity.json");
  match env::args().nth(1).as_deref(){
+ Some("--sync-ag")=>{
+  let Ok(exe)=env::current_exe() else{return};
+  let cli=exe.with_file_name("agy.exe");
+  if !cli.is_file(){return}
+  let Ok(out)=Command::new(cli).args(["usage","--json"]).creation_flags(0x08000000).output() else{return};
+  if !out.status.success(){return}
+  let Ok(v)=serde_json::from_slice::<Value>(&out.stdout) else{return};
+  let Some(groups)=v["command"]["data"]["groups"].as_array() else{return};
+  let mut input=json!({"quota":{}});
+  for g in groups{
+   for b in g["buckets"].as_array().into_iter().flatten(){
+    if let Some(id)=b["id"].as_str(){input["quota"][id]=b.clone()}
+   }
+  }
+  let now=SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
+  let _=fs::write(ag,antigravity(&input,now).to_string());
+ }
+ Some("--antigravity")=>{
+  let Ok(v)=serde_json::from_reader::<_,Value>(std::io::stdin()) else{return};
+  if !v["quota"].is_object(){return}
+  let now=SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
+  let data=antigravity(&v,now);
+  if fs::write(ag,data.to_string()).is_err(){eprintln!("Could not save Antigravity quota");}
+ }
  Some("--claude")=>{
   let Ok(v)=serde_json::from_reader::<_,Value>(std::io::stdin()) else{return};
   let row=|key:&str,n:u32|{
@@ -57,7 +120,8 @@ fn main(){
  }
  Some("--read")=>{
   let c:Value=fs::read(cache).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or_default();
-  println!("{}",json!({"Codex":codex(&home),"Claude":c}));
+  let a:Value=fs::read(ag).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or_default();
+  println!("{}",json!({"Codex":codex(&home),"Claude":c,"AG Gemini":a["AG Gemini"],"AG C/GPT":a["AG C/GPT"]}));
  }
  _=>{
   let _=Command::new("powershell.exe").creation_flags(0x08000000)
@@ -66,3 +130,5 @@ fn main(){
  }
  }
 }
+
+
