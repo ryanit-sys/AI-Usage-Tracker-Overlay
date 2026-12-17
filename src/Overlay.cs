@@ -84,29 +84,70 @@ class HUD {
  static string StartupLink(){
  return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"AI Usage Tracker Overlay.lnk");
  }
+ static readonly string taskName="AI Usage Tracker Overlay - "+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+ static readonly string paused=file+".paused";
+ static dynamic Scheduler(){
+  dynamic service=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+  service.Connect();
+  return service;
+ }
+ static bool Scheduled(){
+  try{return Scheduler().GetFolder(@"\").GetTask(taskName).Enabled;}catch{return false;}
+ }
+ static void Schedule(){
+  dynamic service=Scheduler(), def=service.NewTask(0);
+  def.RegistrationInfo.Description="Check once per minute for supported AI apps while signed in.";
+  def.Principal.UserId=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+  def.Principal.LogonType=3; // interactive user, no stored password
+  def.Settings.DisallowStartIfOnBatteries=false;
+  def.Settings.StopIfGoingOnBatteries=false;
+  def.Settings.ExecutionTimeLimit="PT0S";
+  def.Settings.MultipleInstances=2;
+  dynamic trigger=def.Triggers.Create(1);
+  trigger.StartBoundary=DateTime.Now.AddMinutes(1).ToString("yyyy-MM-ddTHH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
+  trigger.Repetition.Interval="PT1M";
+  dynamic action=def.Actions.Create(0);
+  action.Path=Application.ExecutablePath;
+  action.WorkingDirectory=Application.StartupPath;
+  action.Arguments="--check-ai";
+  service.GetFolder(@"\").RegisterTaskDefinition(taskName,def,6,null,null,3);
+ }
  static void ToggleStartup(){
- try{
- string fileName=StartupLink();
- if(File.Exists(fileName)){File.Delete(fileName);return;}
- dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
- dynamic link=shell.CreateShortcut(fileName);
- link.TargetPath=Application.ExecutablePath;
- link.Arguments="--wait-for-ai";
- link.WorkingDirectory=Application.StartupPath;
- link.Description="Start the HUD when a supported AI opens";
- link.Save();
- }catch(Exception err){MessageBox.Show(err.Message,"AI Usage Tracker Overlay");}
+  try{
+   if(Scheduled())Scheduler().GetFolder(@"\").DeleteTask(taskName,0);
+   else Schedule();
+   File.Delete(StartupLink());
+  }catch(Exception err){MessageBox.Show(err.Message,"AI Usage Tracker Overlay");}
  }
- static bool WaitForAI(int previous){
- while(File.Exists(StartupLink())){
- if(signal.WaitOne(1500))return true;
- int current=Scan();
- if((current & ~previous)!=0)return true;
- previous=current;
+ static void MigrateStartup(){
+  if(!File.Exists(StartupLink()))return;
+  try{
+   dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+   string target=shell.CreateShortcut(StartupLink()).TargetPath;
+   if(!String.Equals(target,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))return;
+   Schedule();
+   File.Delete(StartupLink());
+  }catch(Exception err){MessageBox.Show(err.Message,"AI Usage Tracker Overlay");}
  }
- return false;
+ static void PauseUntilNextApp(){
+  try{File.WriteAllText(paused,Scan().ToString());}catch(IOException){}catch(UnauthorizedAccessException){}
+  Application.ExitThread();
  }
- static bool userExit;
+ static bool CanStart(bool automatic){
+  try{
+   if(automatic){
+    int current=Scan(),previous=0;
+    if(File.Exists(paused))int.TryParse(File.ReadAllText(paused),out previous);
+    if(current==0){File.Delete(paused);return false;}
+    if((current&~previous)==0){
+     if(previous!=current)File.WriteAllText(paused,current.ToString());
+     return false;
+    }
+   }
+   File.Delete(paused);
+  }catch(IOException){return !automatic;}catch(UnauthorizedAccessException){return !automatic;}
+  return true;
+ }
  static int Scan(){
  int mask=0;
  foreach(string name in new[]{"ChatGPT","Codex","Claude","Antigravity","agy"}){
@@ -335,7 +376,7 @@ class HUD {
  Slider(look,T("Font size","Cỡ chữ"),9,18,p.fontSize,v=>p.fontSize=v);
  Add(look,T("Reset font size (11)","Đặt lại cỡ chữ (11)"),()=>p.fontSize=11);
  var setup=Add(m,T("Settings","Cài đặt")).DropDownItems;
- Add(setup,T("Start when an AI app opens","Tự chạy khi mở ứng dụng AI"),ToggleStartup,File.Exists(StartupLink()));
+ Add(setup,T("Start when an AI app opens","Tự chạy khi mở ứng dụng AI"),ToggleStartup,Scheduled());
  var lang=Add(setup,T("Language","Ngôn ngữ")).DropDownItems;
  Add(lang,"English",()=>p.lang="en",p.lang=="en");Add(lang,"Tiếng Việt",()=>p.lang="vi",p.lang=="vi");
  Add(setup,T("Hide near pointer","Ẩn khi con trỏ đến gần"),()=>p.dodge=!p.dodge,p.dodge);
@@ -360,7 +401,7 @@ class HUD {
  }
  if(times.Count==0)Add(times,T("No usage data","Chưa có dữ liệu"));
  Add(m,hidden?T("Show HUD","Hiện HUD"):T("Hide HUD","Ẩn HUD"),()=>hidden=!hidden);
- Add(m,T("Exit","Thoát"),()=>{userExit=true;Application.ExitThread();});
+ Add(m,T("Exit","Thoát"),PauseUntilNextApp);
  menu.Closed+=(s,e)=>{menuClosedAt=clock.ElapsedMilliseconds;Save();};
  mouseDown=ButtonDown();
  menu.Show(Cursor.Position);
@@ -394,10 +435,14 @@ class HUD {
  nextReset=Math.Min(nextReset,now+s%60+1);
  return (s>=3600?s/3600+T("h ","g "):"")+(s/60%60).ToString("00")+T("m","p");
  }
+ static long idleSince=-1;
  static bool scanning;
  static async void CheckApps(){
  if(scanning)return;scanning=true;
  try{int mask=await Task.Run(()=>Scan());
+ if(mask!=0||menu!=null&&menu.Visible)idleSince=-1;
+ else if(idleSince<0)idleSince=clock.ElapsedMilliseconds;
+ else if(clock.ElapsedMilliseconds-idleSince>=5000){Application.ExitThread();return;}
  if(mask!=running){if((mask&12)!=0&&(running&12)==0)nextAg=0;if((mask&1)!=0&&(running&1)==0)nextLive=0;running=mask;Rebuild();nextRead=0;}
  }finally{scanning=false;}
  }
@@ -563,8 +608,8 @@ class HUD {
  SetProcessDPIAware();Application.EnableVisualStyles();
  bool created;signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\AIUsageTrackerOverlay.OpenSettings",out created);
  if(!created){if(args.Length==0)signal.Set();return;}
- if(args.Contains("--wait-for-ai")&&!WaitForAI(0))return;
- if(args.Contains("--wait-next")&&!WaitForAI(Scan()))return;
+ MigrateStartup();
+ if(!CanStart(args.Contains("--check-ai")||args.Contains("--wait-for-ai")||args.Contains("--wait-next")))return;
  try{p=json.Deserialize<Pref>(File.ReadAllText(file))??new Pref();}catch{}
  var saved=p.positions;
  SelectCorner(saved==null?-1:Array.IndexOf(corners,saved.LastOrDefault(x=>corners.Contains(x))));
@@ -580,7 +625,7 @@ class HUD {
  tray.MouseClick+=(s,e)=>{if((e.Button==MouseButtons.Right||e.Button==MouseButtons.Left)&&clock.ElapsedMilliseconds-menuClosedAt>250)Open();};
  var timer=new Timer{Interval=40};timer.Tick+=Tick;timer.Start();
  try{Application.Run();}finally{tray.Dispose();Free();signal.Dispose();}
- if(userExit&&File.Exists(StartupLink()))Process.Start(Application.ExecutablePath,"--wait-next");
+
  }
 }
 

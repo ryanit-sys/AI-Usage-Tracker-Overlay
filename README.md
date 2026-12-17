@@ -14,13 +14,17 @@ The HUD shows reset countdowns for both the five-hour and seven-day limits.
 
 **New in v0.3.17** — One HUD follows ChatGPT or Codex across displays. Pin it to a monitor and choose one corner. Rounded blur now follows the card outline. To upgrade, exit the overlay and replace both executables in the same folder.
 
-**Settings → Start when an AI app opens** is off by default. When enabled, a per-user Startup shortcut launches a background watcher at Windows sign-in. It waits for a supported desktop app or CLI. Exit closes the HUD and leaves a watcher waiting for the next detected app opening. Disable this option before exiting to stop completely. To create a desktop shortcut or pin the HUD to your taskbar, use OverlayUI.exe.
+**Automatic exit (main branch)** — The HUD exits about 6–9 seconds after the last supported AI app closes. An open settings menu delays exit until you dismiss it. This applies even when **Open apps only** is off. The v0.3.17 ZIP still uses the earlier background watcher.
+
+**Settings → Start when an AI app opens** is off by default. On main, enabling it registers a per-user Windows scheduled task. While you are signed in, Windows checks once a minute and starts the HUD if a supported AI app is running. When idle, the check exits immediately. The old Startup shortcut migrates on launch from the same folder. Disable this option before moving or uninstalling the app.
+
+**Exit** pauses automatic relaunch for currently detected providers until a check sees them close or a different provider opens. Run OverlayUI.exe to reopen immediately.
 
 **Appearance → Reset on HUD** lets you select countdown, local time or off.
 
 The animated border follows the lowest remaining quota on the HUD. It glows green above 40%, amber above 20% through 40%, and red at 20% or less. Open Appearance → Quota glow to turn it on or off. Preview glow cycles through all three colors in 20 seconds.
 
-Open apps only is enabled by default. The HUD checks for running apps every three seconds. Choose **AI visibility** to exclude individual providers. Turn off **Open apps only** to see available data even after closing an app.
+Open apps only is enabled by default. The HUD checks for running apps every three seconds. Choose **AI visibility** to exclude individual providers. Turn off **Open apps only** to see available data after closing one app while another supported app remains open.
 
 The app also supports Vietnamese. Press **Ctrl+Alt+U**, then choose **Settings → Language → Tiếng Việt**.
 
@@ -83,11 +87,11 @@ Run **.\\build.ps1** from PowerShell with Rust and the .NET Framework 4.x compil
 
 OverlayUI.exe is compiled from src/Overlay.cs. The release reuses the verified AIUsageTrackerOverlay.exe helper from v0.3.16. Its original preview source was unavailable, so rebuilding the Rust helper locally can produce a different binary.
 
-## Windows executable SHA-256
+## Windows executable SHA-256 (main branch)
 
 AIUsageTrackerOverlay.exe — 3C4790D4A4E0A8C6EE92DC09F0B18B4E09E05FF38D8227BE394546EC82047A69
 
-OverlayUI.exe — E6D541090639D9D10769E1979E3A75D3161857299125DFD33F5B4047E2DDD8DE
+OverlayUI.exe — 643E98E98FBF1FB8372C3057F814F4CA99131AD2C57223D90CDC229938CC93D0
 
 ## Community
 
