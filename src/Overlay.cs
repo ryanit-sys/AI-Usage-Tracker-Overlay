@@ -122,7 +122,7 @@ class HUD {
  if(File.Exists(cli))return cli;
  }catch{}
  }
- foreach(string dir in (Environment.GetEnvironmentVariable("PATH")??"").Split(';')){
+ foreach(string dir in (Environment.GetEnvironmentVariable("PATH")??"").Split(new char[] { ';' })){
  try{if(!Path.IsPathRooted(dir))continue;
  string path=Path.Combine(dir,"codex.exe");if(File.Exists(path))return path;}catch{}
  }

@@ -4,6 +4,10 @@ A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Tr
 
 [Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.14 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.14/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
+**Optional Windows test build** — [v0.3.15-test.1](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/tag/v0.3.15-test.1) fixes a blank HUD when the experimental build looks for Codex on .NET Framework. Extract both files to a separate permanent folder. Disable startup in the old copy, exit it, then launch the new OverlayUI.exe and re-enable startup if desired. Both builds share settings.
+
+The preview uses the experimental v0.3.14 binaries. Its original experimental source is unavailable here. [Fix-TestHud.ps1](tools/Fix-TestHud.ps1) reproduces the UI fix from the original test executable with Mono.Cecil 0.11.6. Building main produces the stable code line.
+
 ## Try the interactive Quota Glow preview
 
 [![Click the HUD preview to open the interactive Quota Glow demo](docs/images/hud-v0.3.14.png)](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo)
