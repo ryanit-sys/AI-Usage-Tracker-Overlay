@@ -27,6 +27,7 @@ $title='AI Usage Tracker Overlay'
 $file=Join-Path $env:LOCALAPPDATA 'AIUsageTrackerOverlay.json'
 $corners='Top left','Top right','Bottom left','Bottom right'
 $vi=@{
+ 'Quota glow'='Viền sáng theo hạn mức'; 'Preview glow (20s)'='Xem thử viền sáng (20 giây)'
  'Open apps only'='Chỉ ứng dụng đang mở';'Appearance'='Giao diện';'Settings'='Cài đặt';'Reset times'='Giờ đặt lại';'Show HUD'='Hiện HUD';'Hide HUD'='Ẩn HUD'
  'Remaining'='Còn lại'; 'Used'='Đã dùng'; '5 HOURS'='5 GIỜ'; '7 DAYS'='7 NGÀY'
  'AI visibility'='Hiển thị AI'; 'Language'='Ngôn ngữ'; 'Numbers'='Hiển thị'; 'No usage data'='Chưa có dữ liệu'
@@ -51,9 +52,10 @@ function translateMenu {
 }
 $providers='Codex','Claude','AG Gemini','AG C/GPT'
 $providerNames=@{'Codex'='Codex';'Claude'='Claude Code';'AG Gemini'='Antigravity · Gemini';'AG C/GPT'='Antigravity · Claude / GPT'}
-$pref=@{auto=$true;excluded=@();lang='en';mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
+$pref=@{glow=$true;auto=$true;excluded=@();lang='en';mode='Remaining';strength=50;fontSize=11;positions=@('Bottom right');dodge=$true}
 try{
  $saved=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
+ if($saved.glow -is [bool]){$pref.glow=$saved.glow}
  if($saved.auto -is [bool]){$pref.auto=$saved.auto}
  $pref.excluded=@($providers|Where-Object {$_ -in $saved.excluded})
  if($saved.lang -in 'vi','en'){$pref.lang=$saved.lang}
@@ -87,11 +89,71 @@ $b.CornerRadius=14
 $b.Padding='12,8'
  $w.Content=$b
  $root=New-Object Windows.Controls.StackPanel
- $b.Child=$root
+ $grid=New-Object Windows.Controls.Grid
+ $b.Child=$grid
+ $grid.Children.Add($root)|Out-Null
+ $rim=New-Object Windows.Controls.Canvas
+ $rim.IsHitTestVisible=$false
+ $rim.Margin='-13,-9'
+ $grid.Children.Add($rim)|Out-Null
  $helper=New-Object Windows.Interop.WindowInteropHelper($w)
  $h=$helper.EnsureHandle()
  [Overlay]::SetWindowLong($h,-20,([Overlay]::GetWindowLong($h,-20) -bor 0x080000A0))|Out-Null
- $views[$corner]=@{window=$w;handle=$h;root=$root}
+ $views[$corner]=@{window=$w;handle=$h;root=$root;rim=$rim}
+}
+function updateRim($v,$severity){
+ $enabled=$severity -ne 'off'
+ $rim=$v.rim
+ $w=$v.window
+ $signature=if($enabled){"$severity/$($w.Width)/$($w.Height)"}else{'off'}
+ if($signature -eq $v.signature){return}
+ $v.signature=$signature
+ foreach($shape in $rim.Children){$shape.Stroke.BeginAnimation([Windows.Media.RadialGradientBrush]::CenterProperty,$null);$shape.Stroke.BeginAnimation([Windows.Media.RadialGradientBrush]::GradientOriginProperty,$null)}
+ $rim.Children.Clear()
+ if(!$enabled){return}
+ $width=$w.Width-4
+ $height=$w.Height-4
+ $palette=if($severity -eq 'red'){
+  '#BFFF433C','#FFFF5445','#FFFF966A','#FFFFF5D4'
+ }elseif($severity -eq 'green'){
+  '#9133E5AB','#DD32DBA1','#FF65F5C4','#FFDAFFF4'
+ }else{
+  '#BFFFAD14','#FFFFBC29','#FFFFD769','#FFFFF7C8'
+ }
+ $geometry=[Windows.Media.RectangleGeometry]::new([Windows.Rect]::new(2,2,$width,$height),12,12)
+ $geometry=$geometry.GetFlattenedPathGeometry()
+ $geometry.Freeze()
+ foreach($layer in @(
+  @(7.0,98.0,$palette[0],10),
+  @(3.0,82.0,$palette[1],4),
+  @(2.0,52.0,$palette[2],0),
+  @(1.5,24.0,$palette[3],0)
+ )){
+  $path=New-Object Windows.Shapes.Path
+  $path.Data=$geometry
+  $path.StrokeThickness=$layer[0]
+  $light=New-Object Windows.Media.RadialGradientBrush
+  $light.MappingMode='Absolute'
+  $light.RadiusX=$layer[1]*0.7
+  $light.RadiusY=[math]::Min($height*0.8,$light.RadiusX)
+  $color=[Windows.Media.ColorConverter]::ConvertFromString($layer[2])
+  $light.GradientStops.Add([Windows.Media.GradientStop]::new($color,0.25))
+  $color.A=0
+  $light.GradientStops.Add([Windows.Media.GradientStop]::new($color,1))
+  $path.Stroke=$light
+  if($layer[3]){
+   $fx=New-Object Windows.Media.Effects.BlurEffect
+   $fx.Radius=$layer[3]
+   $path.Effect=$fx
+  }
+  $rim.Children.Add($path)|Out-Null
+  $move=New-Object Windows.Media.Animation.PointAnimationUsingPath
+  $move.PathGeometry=$geometry
+  $move.Duration=[Windows.Duration]::new([TimeSpan]::FromSeconds(3.6))
+  $move.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
+  $light.BeginAnimation([Windows.Media.RadialGradientBrush]::CenterProperty,$move)
+  $light.BeginAnimation([Windows.Media.RadialGradientBrush]::GradientOriginProperty,$move)
+ }
 }
 function visibility {
  $pt=New-Object Drawing.Point
@@ -111,6 +173,12 @@ function visibility {
    $my=$pt.Y/$scale.DpiScaleY
    if($pref.dodge -and $mx -ge $x-7 -and $mx -le $x+$w.Width+7 -and $my -ge $y-7 -and $my -le $y+$w.Height+7){$show=$false}
   }
+  $severity='off'
+  if($show){
+   if($state.preview){$severity=$state.preview}
+   elseif($pref.glow){$severity=$v.alert}
+  }
+  updateRim $v $severity
   if($show -and !$w.IsVisible){$w.Show()}
   if(!$show -and $w.IsVisible){$w.Hide()}
  }
@@ -179,6 +247,7 @@ function render {
  foreach($option in $ai.DropDownItems){$option.Checked=$option.Tag -notin $pref.excluded}
  $state.hasData=$active.Count -gt 0
  foreach($v in $views.Values){
+  $v.alert='green'
   $nextBars=@{}
   if(!$v.bars){$v.bars=@{}}
   $root=$v.root
@@ -212,7 +281,9 @@ function render {
    if($null -eq $r.used_percent -or ($r.resets_at -and $reset -le (Get-Date))){label $cell '—' 14 Gray 74;continue}
    $p=[math]::Round([double]$r.used_percent,1)
    $color=if($p -ge 80){'#FF7777'}elseif($p -ge 60){'#FFCA65'}else{'#48E3AD'}
-   $left=[math]::Round(100-[math]::Max(0,[math]::Min(100.0,$p)),1)
+   $left=[math]::Round(100-[math]::Max(0.0,[math]::Min(100.0,$p)),1)
+   if($left -le 20){$v.alert='red'}
+   elseif($left -le 40 -and $v.alert -ne 'red'){$v.alert='amber'}
    $number=if($pref.mode -eq 'Remaining'){$left}else{$p}
    label $cell "$number%" 11 White 74
    $track=New-Object Windows.Controls.Border
@@ -310,6 +381,24 @@ foreach($provider in $providers){
  })
 }
 $look=$m.Items.Add('Appearance')
+$previewTimer=New-Object Windows.Threading.DispatcherTimer
+$previewTimer.Interval=[TimeSpan]::FromMilliseconds(6667)
+$previewTimer.Add_Tick({
+ if($state.preview -eq 'green'){$state.preview='amber'}
+ elseif($state.preview -eq 'amber'){$state.preview='red'}
+ else{$previewTimer.Stop();$state.preview=$null}
+ visibility
+})
+function previewRim {
+ $previewTimer.Stop()
+ $state.preview='green'
+ $previewTimer.Start()
+ visibility
+}
+$glowItem=$look.DropDownItems.Add('Quota glow')
+$glowItem.Checked=$pref.glow
+$glowItem.Add_Click({$pref.glow=!$pref.glow;$glowItem.Checked=$pref.glow;$previewTimer.Stop();$state.preview=$null;savePrefs;visibility})
+$look.DropDownItems.Add('Preview glow (20s)').Add_Click({previewRim})
 $settings=$m.Items.Add('Settings')
 $language=$settings.DropDownItems.Add('Language')
 foreach($code in 'en','vi'){
@@ -414,7 +503,18 @@ if($registered){$tray.Text="$title - Ctrl+Alt+U"}
 $hover.Add_Tick({visibility;if($signal.WaitOne(0)){openSettings}})
 $hover.Start()
 $tray.Visible=$true
+
 try{[Windows.Threading.Dispatcher]::Run()}finally{if($registered){[Overlay]::UnregisterHotKey($hotWindow,51)|Out-Null};$signal.Dispose();$tray.Dispose()}
+
+
+
+
+
+
+
+
+
+
 
 
 

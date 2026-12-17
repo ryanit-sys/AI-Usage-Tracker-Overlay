@@ -2,7 +2,7 @@
 
 A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.8 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.8/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.10 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.10/AIUsageTrackerOverlay.exe) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 <p align="center">
   <img src="docs/images/remaining.png" width="48%" alt="Remaining quota for Codex and Claude across five hours and seven days">
@@ -11,7 +11,11 @@ A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Tr
 
 *The same sample data in Remaining and Used modes. The colored bars always show how much quota is left.*
 
-**New in v0.3.8** — Open apps only is enabled by default. The HUD checks for running apps every three seconds. Choose **AI visibility** to exclude individual providers. Turn off **Open apps only** to see available data even after closing an app.
+**New in v0.3.10** — The animated border follows the lowest remaining quota on the HUD. It glows green above 40%, amber above 20% through 40%, and red at 20% or less. Open Appearance → Quota glow to turn it on or off. Preview glow cycles through all three colors in 20 seconds.
+
+Viền sáng chạy theo hạn mức còn lại thấp nhất trên HUD. Viền xanh ngọc khi còn trên 40%, vàng khi còn trên 20% đến 40% và đỏ khi còn 20% trở xuống. Chọn Giao diện → Viền sáng theo hạn mức để bật hoặc tắt. Chọn Xem thử viền sáng để xem cả ba màu trong 20 giây.
+
+Open apps only is enabled by default. The HUD checks for running apps every three seconds. Choose **AI visibility** to exclude individual providers. Turn off **Open apps only** to see available data even after closing an app.
 
 **Bật tiếng Việt** — Nhấn **Ctrl + Alt + U**, chọn **Settings → Language → Tiếng Việt**. Để đổi lại, chọn **Cài đặt → Ngôn ngữ → English**.
 
@@ -69,7 +73,7 @@ Run **cargo build --release --locked** with stable Rust on Windows. Launch targe
 
 ## Windows executable SHA-256
 
-972CAECD730695113D26BB095FB0DD1DEE1D63A702B1325064DF86B0EC8D44BE
+8921C39028FA42FDBB1EC4181DE76073E5296CA21E5C6534943C4D5B064DCC0E
 
 ## Community
 
