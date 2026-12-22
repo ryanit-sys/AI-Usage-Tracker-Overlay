@@ -2,7 +2,7 @@
 
 A click-through Windows 11 HUD for Codex, Claude Code and Google Antigravity. Track both five-hour and seven-day limits without switching windows.
 
-[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.18 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.18/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
+[Website & setup guide](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/) · [Download v0.3.19 for Windows x64](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases/download/v0.3.19/AIUsageTrackerOverlay-Windows-x64.zip) · [All releases](https://github.com/ryanit-sys/AI-Usage-Tracker-Overlay/releases)
 
 ## Try the interactive Quota Glow preview
 
@@ -12,7 +12,7 @@ This screenshot uses sample data. Open the [interactive website preview](https:/
 
 The HUD shows reset countdowns for both the five-hour and seven-day limits.
 
-**New in v0.3.18** — Automatic exit and scheduled startup. To upgrade from an older release, disable startup, exit from the tray, replace both executables together and reopen OverlayUI.exe. Re-enable startup if desired.
+**New in v0.3.19** — The HUD now has a transparent background option and rounded edges without a static outline. Mouse clicks pass through to the window underneath. To upgrade from an older release, disable startup, exit from the tray, replace both executables together and reopen OverlayUI.exe. Re-enable startup if desired.
 
 **Automatic exit** — The HUD exits about 6–9 seconds after the last supported AI app closes. An open settings menu delays exit until you dismiss it. This applies even when **Open apps only** is off.
 
@@ -38,7 +38,9 @@ Press **Ctrl+Alt+U** or run the executable again to open settings. The HUD hides
 
 Bars always show remaining quota. Green means more than 40% left, amber means over 20% through 40%, and red means 20% or less.
 
-The backdrop slider adjusts Windows blur, acrylic and tint. Zero disables native blur. The percentage is a visual strength setting.
+Turn on **Appearance → Transparent background** to hide the panel and blur while keeping text, quota bars and optional Glow visible. Turn off **Settings → Hide near pointer** if you want the HUD to stay visible while you click through it. Try the **Transparent background** checkbox in the [web demo](https://ryanit-sys.github.io/AI-Usage-Tracker-Overlay/#demo).
+
+Moving **Backdrop blur** restores the panel. The backdrop slider adjusts Windows blur, acrylic and tint. Zero disables native blur. The percentage is a visual strength setting.
 
 Drag **Font size** to resize the card live. Reset restores size 11. Preferences persist between sessions.
 
@@ -51,7 +53,7 @@ Click the tray icon or press **Ctrl+Alt+U**. Click outside the menu, press **Esc
 | Monitor → Follow ChatGPT / Codex | Follows the desktop window by default. |
 | Monitor → Display 1, Display 2, … | Pins the HUD to one display. If disconnected, the primary display takes over. |
 | HUD position | Moves the same HUD to the selected corner. Older settings with multiple corners keep the last valid entry. |
-| Appearance | Adjusts blur, font size, quota mode, glow and reset times. |
+| Appearance | Controls background transparency, blur, font size, quota mode, glow and reset times. |
 
 ## Setup and privacy
 
@@ -91,7 +93,7 @@ OverlayUI.exe is compiled from src/Overlay.cs. The release reuses the verified A
 
 AIUsageTrackerOverlay.exe — 3C4790D4A4E0A8C6EE92DC09F0B18B4E09E05FF38D8227BE394546EC82047A69
 
-OverlayUI.exe — 3D1E334189E5CADB08A37A7248921C03B69606B8167A617725CDEE801364A0CC
+OverlayUI.exe — 3DEEAA5B1F5C9FB5B5CBBD0F08F871DD272CB31D8473670335B592AE1D8681D1
 
 ## Community
 

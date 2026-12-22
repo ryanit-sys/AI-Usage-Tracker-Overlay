@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 class Pref {
  public string monitor="follow";
  public string reset="countdown";
- public bool glow=true,auto=true,dodge=true;
+ public bool glow=true,auto=true,dodge=true,transparent=false;
  public string lang="en",mode="Remaining";
  public int strength=50,fontSize=11;
  public List<string> excluded=new List<string>(),positions=new List<string>{"Bottom right"};
@@ -37,19 +37,36 @@ class Pane:Form {
  }
  public Pane(){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;Text="AI Usage Tracker Overlay";}
  protected override bool ShowWithoutActivation{get{return true;}}
- protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x080800A0;return p;}}
- protected override void WndProc(ref Message m){if(m.Msg==786){HUD.Open();return;}base.WndProc(ref m);}
+ const int WS_EX_NOACTIVATE=0x08000000, WS_EX_LAYERED=0x80000, WS_EX_TOOLWINDOW=0x80, WS_EX_TRANSPARENT=0x20;
+ protected override CreateParams CreateParams{get{var p=base.CreateParams;
+ p.ExStyle|=WS_EX_NOACTIVATE|WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_TRANSPARENT;
+ return p;}}
+ protected override void WndProc(ref Message m){
+ const int WM_NCHITTEST=0x84, HTTRANSPARENT=-1, WM_MOUSEACTIVATE=0x21, MA_NOACTIVATE=3;
+ if(m.Msg==WM_NCHITTEST){m.Result=new IntPtr(HTTRANSPARENT);return;}
+ if(m.Msg==WM_MOUSEACTIVATE){m.Result=new IntPtr(MA_NOACTIVATE);return;}
+ if(m.Msg==786){HUD.Open();return;}
+ base.WndProc(ref m);
+ }
  [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int left,int top,int right,int bottom,int ellipseWidth,int ellipseHeight);
  [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool redraw);
  Size clippedSize;
- protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);clippedSize=Size.Empty;}
+ [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+ protected override void OnHandleCreated(EventArgs e){
+  base.OnHandleCreated(e);
+  clippedSize=Size.Empty;
+  const int DWMWA_BORDER_COLOR=34;
+  int none=unchecked((int)0xFFFFFFFE);
+  DwmSetWindowAttribute(Handle,DWMWA_BORDER_COLOR,ref none,sizeof(int));
+ }
  public void PaintAt(Point pt,Size size,IntPtr dc,float scale){
  var zero=Point.Empty;uint blend=0x01FF0000;
  UpdateLayeredWindow(Handle,IntPtr.Zero,ref pt,ref size,dc,ref zero,0,ref blend,2);
  if(clippedSize!=size){
   // Clip the native blur and glow to the outer edge of the rounded card.
-  int diameter=(int)Math.Round((HUD.CornerRadius+1)*2*scale);
-  var region=CreateRoundRectRgn(0,0,size.Width+1,size.Height+1,diameter,diameter);
+  int diameter=(int)Math.Round(HUD.CornerRadius*2*scale);
+  int inset=Math.Max(1,(int)Math.Round(scale));
+  var region=CreateRoundRectRgn(inset,inset,size.Width+1-inset,size.Height+1-inset,diameter,diameter);
   if(region!=IntPtr.Zero){
    if(SetWindowRgn(Handle,region,true)!=0)clippedSize=size;
    else DeleteObject(region);
@@ -200,7 +217,7 @@ class HUD {
  var watch=Stopwatch.StartNew();
  try{
  child.BeginErrorReadLine();
- child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.18""}}}");
+ child.StandardInput.WriteLine(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""ai_usage_overlay"",""version"":""0.3.19""}}}");
  var parser=new JavaScriptSerializer();
  while(watch.ElapsedMilliseconds<10000){
  var line=child.StandardOutput.ReadLineAsync();
@@ -372,7 +389,8 @@ class HUD {
  var mode=Add(look,T("Numbers","Hiển thị")).DropDownItems;
  Add(mode,T("Used","Đã dùng"),()=>p.mode="Used",p.mode=="Used");
  Add(mode,T("Remaining","Còn lại"),()=>p.mode="Remaining",p.mode!="Used");
- Slider(look,T("Backdrop blur","Độ mờ nền"),0,100,p.strength,v=>p.strength=v);
+ Add(look,T("Transparent background","Nền trong suốt"),()=>p.transparent=!p.transparent,p.transparent);
+ Slider(look,T("Backdrop blur","Độ mờ nền"),0,100,p.strength,v=>{p.strength=v;p.transparent=false;});
  Slider(look,T("Font size","Cỡ chữ"),9,18,p.fontSize,v=>p.fontSize=v);
  Add(look,T("Reset font size (11)","Đặt lại cỡ chữ (11)"),()=>p.fontSize=11);
  var setup=Add(m,T("Settings","Cài đặt")).DropDownItems;
@@ -416,7 +434,15 @@ class HUD {
  }
  static void Text(Graphics g,string s,int size,Color color,float x,float y){
  using(var f=new Font("Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel))
- using(var b=new SolidBrush(color))g.DrawString(s,f,b,x,y,StringFormat.GenericTypographic);
+ using(var b=new SolidBrush(color)){
+ if(p.transparent)using(var shadow=new SolidBrush(Color.FromArgb(176,5,10,20))){
+  g.DrawString(s,f,shadow,x-1,y,StringFormat.GenericTypographic);
+  g.DrawString(s,f,shadow,x+1,y,StringFormat.GenericTypographic);
+  g.DrawString(s,f,shadow,x,y-1,StringFormat.GenericTypographic);
+  g.DrawString(s,f,shadow,x,y+1,StringFormat.GenericTypographic);
+ }
+ g.DrawString(s,f,b,x,y,StringFormat.GenericTypographic);
+ }
  }
  static Bitmap card,frame;static Graphics draw;
  static IntPtr dc,bmp,original;
@@ -465,7 +491,7 @@ class HUD {
  draw=Graphics.FromImage(frame);draw.SmoothingMode=SmoothingMode.AntiAlias;
  card=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
  // Uniform arc length along straight edges and circular corners.
- float r=14*scale,x=w-4-2*r,y=h-4-2*r,q=(float)Math.PI*r/2;
+ float r=CornerRadius*scale,x=w-4-2*r,y=h-4-2*r,q=(float)Math.PI*r/2;
  float perimeter=2*x+2*y+4*q;
  points=new PointF[(int)Math.Ceiling(perimeter)];
  for(int i=0;i<points.Length;i++){
@@ -512,10 +538,10 @@ class HUD {
  using(var g=Graphics.FromImage(card)){
  g.Clear(Color.Transparent);g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;
  g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+ if(!p.transparent)
  using(var path=Round(1,1,width-2,height-2,CornerRadius))
  using(var brush=new LinearGradientBrush(new Rectangle(0,0,width,height),Color.FromArgb(80+p.strength*14/10,42,59,82),Color.FromArgb(104+p.strength*14/10,12,17,35),65f))
- using(var outline=new Pen(Color.FromArgb(168,190,223,249),1)){
- g.FillPath(brush,path);g.DrawPath(outline,path);}
+ g.FillPath(brush,path);
  var muted=Color.FromArgb(181,202,222);
  Text(g,p.mode=="Used"?T("USED","ĐÃ DÙNG"):T("REMAINING","CÒN LẠI"),10+d,muted,13,9);
  Text(g,T("5 HOURS","5 GIỜ"),10+d,muted,13+first,9);
@@ -544,7 +570,7 @@ class HUD {
  y+=32+2*d+extra;
  }
  }
- if(!animating&&pane!=null)pane.Blur(p.strength);
+ if(!animating&&pane!=null)pane.Blur(p.transparent?0:p.strength);
  }
  static int lastMask=-1;
  static void Paint(long t){
